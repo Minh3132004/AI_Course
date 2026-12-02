@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { fetchClubs } from "../api/clubs-api";
 import { createEvent, deleteEvent, fetchEvents, updateEvent } from "../api/events-api";
 import { cancelRegistration, registerForEvent } from "../api/registrations-api";
+import { AiPromoModal } from "../components/AiPromoModal";
 import { AttendeesModal } from "../components/AttendeesModal";
 import { AuthModal, type AuthModalMode } from "../components/AuthModal";
 import { ClubSection } from "../components/ClubSection";
@@ -10,7 +11,13 @@ import { EventForm } from "../components/EventForm";
 import { MyRegistrationsSection } from "../components/MyRegistrationsSection";
 import { useAuth } from "../context/AuthContext";
 import type { Club } from "../types/club";
-import type { ClubEvent, EventCategory, EventPayload, EventStatus } from "../types/event";
+import type {
+  AiPromoData,
+  ClubEvent,
+  EventCategory,
+  EventPayload,
+  EventStatus,
+} from "../types/event";
 
 type ActiveTab = "events" | "clubs" | "tickets";
 
@@ -35,6 +42,7 @@ export function EventsPage() {
 
   const [busyEventId, setBusyEventId] = useState<string | null>(null);
   const [attendeesEvent, setAttendeesEvent] = useState<ClubEvent | null>(null);
+  const [activeAiPromoEvent, setActiveAiPromoEvent] = useState<ClubEvent | null>(null);
   const [ticketsRefreshKey, setTicketsRefreshKey] = useState(0);
 
   const isOrganizer = user?.role === "ORGANIZER";
@@ -87,6 +95,7 @@ export function EventsPage() {
         setActiveTab("events");
       }
       setAttendeesEvent(null);
+      setActiveAiPromoEvent(null);
     }
   }, [user, activeTab]);
 
@@ -100,6 +109,7 @@ export function EventsPage() {
     setEditing(null);
     setFormError(null);
     setAttendeesEvent(null);
+    setActiveAiPromoEvent(null);
     setActiveTab("events");
   }
 
@@ -131,6 +141,7 @@ export function EventsPage() {
       await deleteEvent(event.id);
       if (editing?.id === event.id) setEditing(null);
       if (attendeesEvent?.id === event.id) setAttendeesEvent(null);
+      if (activeAiPromoEvent?.id === event.id) setActiveAiPromoEvent(null);
       await loadEvents();
       setTicketsRefreshKey((prev) => prev + 1);
     } catch (err) {
@@ -396,6 +407,7 @@ export function EventsPage() {
                     onRegister={(ev) => void handleRegister(ev)}
                     onCancelRegistration={(ev) => void handleCancelRegistration(ev)}
                     onOpenAttendees={(ev) => setAttendeesEvent(ev)}
+                    onOpenAiPromo={(ev) => setActiveAiPromoEvent(ev)}
                   />
                 ))}
               </section>
@@ -429,6 +441,18 @@ export function EventsPage() {
         onRegistrationsChanged={() => {
           void loadEvents();
           setTicketsRefreshKey((prev) => prev + 1);
+        }}
+      />
+
+      <AiPromoModal
+        event={activeAiPromoEvent}
+        onClose={() => setActiveAiPromoEvent(null)}
+        onPromoUpdated={(eventId: string, promo: AiPromoData) => {
+          const serialized = JSON.stringify(promo);
+          setActiveAiPromoEvent((prev) =>
+            prev && prev.id === eventId ? { ...prev, aiPromoJson: serialized } : prev,
+          );
+          void loadEvents();
         }}
       />
     </div>

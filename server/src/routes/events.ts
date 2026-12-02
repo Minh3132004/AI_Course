@@ -11,6 +11,11 @@ import {
   updateEvent,
 } from "../services/events-service.js";
 import {
+  AI_PROMO_DISCLAIMER,
+  generateEventPromo,
+  updateEventPromo,
+} from "../services/ai-promo-service.js";
+import {
   cancelRegistration,
   getEventStats,
   listEventRegistrations,
@@ -21,6 +26,49 @@ import {
 
 const eventCategorySchema = z.enum(["WORKSHOP", "TALKSHOW", "COMPETITION", "SOCIAL"]);
 const eventStatusSchema = z.enum(["DRAFT", "PUBLISHED", "FULL", "CLOSED", "COMPLETED"]);
+const promoToneSchema = z.enum(["energetic", "professional", "casual"]);
+
+const generatePromoBodySchema = z
+  .object({
+    tone: promoToneSchema.optional(),
+  })
+  .optional();
+
+const updatePromoBodySchema = z.object({
+  socialPost: z
+    .string({ required_error: "Social post is required" })
+    .trim()
+    .min(1, "Social post is required")
+    .max(3000, "Social post must be at most 3000 characters"),
+  hashtags: z
+    .array(z.string().trim().min(1, "Hashtag cannot be empty").max(60))
+    .max(15, "At most 15 hashtags are allowed"),
+  checklist: z
+    .array(
+      z.object({
+        id: z.string().trim().min(1, "Checklist item id is required").max(64),
+        task: z.string().trim().min(1, "Checklist task is required").max(300),
+        owner: z.string().trim().min(1, "Checklist owner is required").max(80),
+        done: z.boolean(),
+      }),
+    )
+    .max(30, "At most 30 checklist items are allowed"),
+  disclaimer: z
+    .string()
+    .trim()
+    .min(1)
+    .max(300)
+    .optional()
+    .transform((val) => val || AI_PROMO_DISCLAIMER),
+  provider: z.enum(["anthropic", "openai", "local-template"]).default("local-template"),
+  generatedAt: z
+    .string()
+    .trim()
+    .min(1)
+    .max(64)
+    .optional()
+    .transform((val) => val || new Date().toISOString()),
+});
 
 const checkInBodySchema = z
   .object({
@@ -371,3 +419,59 @@ eventsRouter.patch(
     }
   },
 );
+
+eventsRouter.post("/:id/ai-promo", requireAuth, async (req, res, next) => {
+  try {
+    if (!req.user) {
+      res.status(401).json({ error: "Authentication required" });
+      return;
+    }
+
+    const parsed = generatePromoBodySchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      res
+        .status(400)
+        .json({ error: parsed.error.issues[0]?.message ?? "Invalid request body" });
+      return;
+    }
+
+    const promo = await generateEventPromo(
+      req.params.id,
+      req.user.id,
+      parsed.data?.tone ?? "energetic",
+    );
+    res.status(200).json(promo);
+  } catch (err) {
+    if (err instanceof ServiceError) {
+      res.status(err.statusCode).json({ error: err.message });
+      return;
+    }
+    next(err);
+  }
+});
+
+eventsRouter.put("/:id/ai-promo", requireAuth, async (req, res, next) => {
+  try {
+    if (!req.user) {
+      res.status(401).json({ error: "Authentication required" });
+      return;
+    }
+
+    const parsed = updatePromoBodySchema.safeParse(req.body);
+    if (!parsed.success) {
+      res
+        .status(400)
+        .json({ error: parsed.error.issues[0]?.message ?? "Invalid request body" });
+      return;
+    }
+
+    const updated = await updateEventPromo(req.params.id, req.user.id, parsed.data);
+    res.status(200).json(updated);
+  } catch (err) {
+    if (err instanceof ServiceError) {
+      res.status(err.statusCode).json({ error: err.message });
+      return;
+    }
+    next(err);
+  }
+});

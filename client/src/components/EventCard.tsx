@@ -10,6 +10,7 @@ interface EventCardProps {
   onRegister?: (event: ClubEvent) => void;
   onCancelRegistration?: (event: ClubEvent) => void;
   onOpenAttendees?: (event: ClubEvent) => void;
+  onOpenAiPromo?: (event: ClubEvent) => void;
 }
 
 export function EventCard({
@@ -21,6 +22,7 @@ export function EventCard({
   onRegister,
   onCancelRegistration,
   onOpenAttendees,
+  onOpenAiPromo,
 }: EventCardProps) {
   const formattedDate = new Date(event.startsAt).toLocaleString(undefined, {
     dateStyle: "medium",
@@ -155,6 +157,16 @@ export function EventCard({
 
           {isOwner && (
             <div className="card-actions organizer-actions">
+              {onOpenAiPromo && (
+                <button
+                  type="button"
+                  className="btn ai-promo-btn btn-sm"
+                  onClick={() => onOpenAiPromo(event)}
+                  aria-label={`AI Promo for ${event.title}`}
+                >
+                  AI Promo
+                </button>
+              )}
               {onOpenAttendees && (
                 <button
                   type="button"

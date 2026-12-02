@@ -17,6 +17,20 @@
   3. `GET /api/clubs` included the club owner's full `User` object (exposing private email addresses on a public listing). I restricted the relation projection to `{ id, name }`.
 - **What I learned:** Reviewing AI-generated code works best as a targeted checklist—duplication across modules, input normalization, and public API data minimization catch the highest-impact issues quickly.
 
+## Session 5
+
+### 2026-12-02 – Session 5: Designing the read-only `code-reviewer` subagent and reviewing the US-05 AI Promo PR
+- **Goal:** Codify our Session 3–4 PR review checklist into a reusable, strictly read-only Claude Code subagent (`.claude/agents/code-reviewer.md`) paired with `/pr-ready`, document its design and safety boundaries in `docs/automations.md`, and run it alongside a manual line-by-line review of the US-05 AI Promo & Organizer Checklist PR.
+- **Key prompt(s):**
+  > "Create `.claude/agents/code-reviewer.md` with YAML frontmatter `name: code-reviewer` and `tools: Read, Grep, Glob, Bash` (explicitly excluding `Edit` and `Write`). It must inspect `git diff main...HEAD` against `docs/PRD.md` acceptance criteria, `CLAUDE.md` conventions, error paths (`400`/`401`/`403`/`404`/`409`/`502`), test rigor, and security hygiene, output `[HIGH|MED|LOW] file:line – problem – suggested fix`, and end with `Ready for PR: yes/no`."
+  > "Use the `code-reviewer` subagent to review the US-05 AI Promo branch against `docs/PRD.md` and `CLAUDE.md`."
+- **What the agent did:** Built `.claude/agents/code-reviewer.md` with read-only tool restrictions and structured severity output, verified `/agents` loaded the subagent, and ran an isolated review pass on the US-05 branch diff covering the AI promo route, service, Zod schemas, client API wrapper, UI preview panel, and Vitest tests.
+- **What I checked:** Audited the subagent's frontmatter (`tools: Read, Grep, Glob, Bash`) and prompt constraints to confirm it could not edit files or read `.env` files, then compared every finding produced by `code-reviewer` against my own manual line-by-line review of the US-05 diff, and verified `docs/automations.md` captured all 5 required write-up sections (Goal, Design, How to run it, Before vs. after, Safety).
+- **What was wrong / what I changed:**
+  1. My initial draft of `code-reviewer.md` omitted an explicit restriction on `Bash` commands and `.env` reads; even without `Edit`/`Write`, unrestricted `Bash` could still mutate files via shell redirection or print `.env`. I tightened the subagent instructions to allow read-only `git` commands only and forbid reading `.env`, `server/.env`, or `*.db` files (and kept `Bash` out of `security-auditor.md` completely).
+  2. During the US-05 PR review, `code-reviewer` caught two genuine `HIGH` issues immediately—a missing Zod schema validation step on the parsed LLM JSON before writing to `Event.aiPromoJson`, and an initial test suite that skipped asserting the `502` upstream-failure path preserves existing saved promo data. However, it also raised one noisy `LOW` nitpick suggesting a helper abstraction for a 6-line prompt formatter; I dismissed the over-engineering nitpick and focused the PR feedback on the blocking `HIGH` items.
+- **What I learned:** Running a read-only reviewer subagent in a fresh context window eliminates the self-review blind spot of the coding session and cuts mechanical review time in half, but a human reviewer still needs to triage severity and reject unnecessary refactoring suggestions.
+
 ---
 
 ## Final reflection (Session 10)
