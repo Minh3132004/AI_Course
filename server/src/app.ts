@@ -1,6 +1,8 @@
 import cors from "cors";
 import express, { type NextFunction, type Request, type Response } from "express";
 import helmet from "helmet";
+import { logger, requestLogger } from "./lib/logger.js";
+import { prisma } from "./lib/prisma.js";
 import {
   createAiPromoLimiter,
   createAuthLimiter,
@@ -44,12 +46,29 @@ function isPayloadTooLargeError(err: unknown): boolean {
   );
 }
 
+async function handleHealthCheck(req: Request, res: Response): Promise<void> {
+  try {
+    await prisma.$queryRaw`SELECT 1`;
+    res.status(200).json({ status: "ok", db: "ok" });
+  } catch (err) {
+    logger.error(
+      {
+        requestId: req.requestId,
+        errName: err instanceof Error ? err.name : "Error",
+      },
+      "health_check_failed",
+    );
+    res.status(503).json({ status: "degraded", db: "error" });
+  }
+}
+
 export function createApp(options?: CreateAppOptions) {
   const app = express();
   const allowedOrigins = parseCorsOrigins(process.env.CORS_ORIGIN);
 
   app.disable("x-powered-by");
   app.use(helmet());
+  app.use(requestLogger);
   app.use(
     cors({
       origin(origin, callback) {
@@ -64,9 +83,8 @@ export function createApp(options?: CreateAppOptions) {
   );
   app.use(express.json({ limit: "100kb" }));
 
-  app.get("/api/health", (_req, res) => {
-    res.json({ status: "ok" });
-  });
+  app.get("/health", handleHealthCheck);
+  app.get("/api/health", handleHealthCheck);
 
   const mountedAuthRouter =
     options?.authRateLimitMax !== undefined
@@ -86,7 +104,7 @@ export function createApp(options?: CreateAppOptions) {
     res.status(404).json({ error: "Route not found" });
   });
 
-  app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+  app.use((err: unknown, req: Request, res: Response, _next: NextFunction) => {
     if (isPayloadTooLargeError(err)) {
       res.status(413).json({ error: "Request body too large" });
       return;
@@ -95,10 +113,20 @@ export function createApp(options?: CreateAppOptions) {
       res.status(400).json({ error: "Invalid JSON body" });
       return;
     }
-    if (process.env.NODE_ENV !== "test") {
-      console.error(err);
-    }
-    res.status(500).json({ error: "Internal server error" });
+    logger.error(
+      {
+        requestId: req.requestId,
+        method: req.method,
+        path: req.path,
+        errName: err instanceof Error ? err.name : "Error",
+        errMessage: err instanceof Error ? err.message : "Unknown error",
+      },
+      "unhandled_error",
+    );
+    res.status(500).json({
+      error: "Internal error",
+      requestId: req.requestId,
+    });
   });
 
   return app;

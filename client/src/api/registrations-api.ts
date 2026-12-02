@@ -3,7 +3,7 @@ import type {
   MyRegistrationItem,
   RegistrationStatus,
 } from "../types/event";
-import { ApiError, apiFetch, getStoredToken } from "./http";
+import { ApiError, apiFetch, getStoredToken, resolveApiUrl } from "./http";
 
 type EventRegistrationsResponse =
   | EventRegistrationItem[]
@@ -77,7 +77,7 @@ export async function downloadAttendeesCsv(
   }
 
   const res = await fetch(
-    `/api/events/${encodeURIComponent(eventId)}/registrations/export`,
+    resolveApiUrl(`/api/events/${encodeURIComponent(eventId)}/registrations/export`),
     {
       method: "GET",
       headers,

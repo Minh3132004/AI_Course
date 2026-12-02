@@ -47,8 +47,12 @@
 ---
 
 ## Final reflection (Session 10)
-*(To be completed in Session 10, ~1 page covering the four course prompts:)*
-1. How did your way of working with the agent change from Session 1 to Session 9?
-2. One situation where the agent saved you a lot of time, and one where it cost you time.
-3. Which parts of the product can you explain line by line? Which parts can't you, and why?
-4. Your personal rules for using coding agents from now on (3–5 rules).
+
+1. **Workflow change (S1–S9):** In Session 1 I prompted for whole pages in one shot. By Session 9 I updated `CLAUDE.md` first, required a plan before multi-file edits, enforced red -> green tests, and ran `/pr-ready` plus read-only subagents before merging. Rotating from Tech Lead (S1–5) to Reviewer (S6–10) made me verify every diff line by line.
+2. **Saved vs. cost time:** The agent saved hours scaffolding our Prisma PostgreSQL migration, GitHub Actions Postgres 16 CI, and `client/src/styles/tokens.css`. It cost time in Session 6 when generated UI hardcoded hex colours and mock event arrays, forcing rework to bind `client/src/api/` and fix WCAG AA contrast and `aria-label` collisions.
+3. **Explain line by line vs. not:** I can explain `server/prisma/schema.prisma`, JWT auth middleware, `clubs-service.ts`, `eslint.config.mjs`, `.github/workflows/ci.yml`, and `tokens.css` line by line. I cannot explain every regex in `sanitizePromptInput` or Render/`pino` ops config from memory because Nguyên and Hiếu owned those in S6–10.
+4. **Personal rules:**
+   - Require a short plan before any multi-file edit.
+   - Audit trust boundaries (`req.user.id`, Prisma `select`, Zod) manually.
+   - Keep tokens and API clients centralized so generated UI never leaks mocks.
+   - Run `lint`, `typecheck`, `test`, and `build` before calling work done.

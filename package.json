@@ -15,7 +15,8 @@
     "test:e2e": "playwright test",
     "db:generate": "npm --workspace=server run db:generate",
     "db:generate:test": "npm --workspace=server run db:generate:test",
-    "db:migrate": "npm --workspace=server run db:migrate"
+    "db:migrate": "npm --workspace=server run db:migrate",
+    "db:seed": "npm --workspace=server run db:seed"
   },
   "devDependencies": {
     "@eslint/js": "^9.22.0",

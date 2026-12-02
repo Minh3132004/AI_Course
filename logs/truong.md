@@ -34,8 +34,12 @@
 ---
 
 ## Final reflection (Session 10)
-*(To be completed in Session 10, ~1 page covering the four course prompts:)*
-1. How did your way of working with the agent change from Session 1 to Session 9?
-2. One situation where the agent saved you a lot of time, and one where it cost you time.
-3. Which parts of the product can you explain line by line? Which parts can't you, and why?
-4. Your personal rules for using coding agents from now on (3–5 rules).
+
+1. **Workflow change (S1–S9):** In Session 3 I reviewed every AI-generated PR manually line by line. By Session 5 I codified our checklist into a fresh-context, read-only `code-reviewer` subagent, and Session 8's cross-team review study showed where AI excels (missing validation, duplicated helpers) versus where humans are essential (business logic, rejecting nitpicks). Rotating from Reviewer (S1–5) to Product/Spec Owner (S6–10) tied quality directly to Demo Day value.
+2. **Saved vs. cost time:** `code-reviewer` cut mechanical review time by ~10–15 minutes per PR—catching missing Zod validation on LLM JSON and an untested `502` preservation path on US-05. The agent cost time when my first `code-reviewer.md` draft lacked `.env`/`Bash` restrictions and when its first Session 8 bug-hunt hypothesis blamed the UI instead of backend state.
+3. **Explain line by line vs. not:** I can explain `client/src/api/http.ts`, email lowercase normalization, public club projections, `.claude/agents/code-reviewer.md`, `docs/review-comparison.md`, and `docs/final-report.md` line by line. I cannot explain `docker-compose.yml` healthchecks, `playwright.config.ts` CI retries, or `express-rate-limit` internals from memory because Minh, Hiếu, and Nguyên owned those files.
+4. **Personal rules:**
+   - Review diffs in a fresh, read-only context—never trust self-review from the coding session.
+   - Enforce `HIGH` correctness/security findings and ignore noisy AI style nitpicks.
+   - Centralize shared helpers (`http.ts`) early before duplicated agent code spreads.
+   - Confirm your own root-cause hypothesis before letting the agent edit code.

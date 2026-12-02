@@ -35,8 +35,12 @@
 ---
 
 ## Final reflection (Session 10)
-*(To be completed in Session 10, ~1 page covering the four course prompts:)*
-1. How did your way of working with the agent change from Session 1 to Session 9?
-2. One situation where the agent saved you a lot of time, and one where it cost you time.
-3. Which parts of the product can you explain line by line? Which parts can't you, and why?
-4. Your personal rules for using coding agents from now on (3–5 rules).
+
+1. **Workflow change (S1–S9):** Early prose prompts caused spec drift. Once we wrote Given/When/Then criteria in `docs/PRD.md`, I cited exact user story IDs (US-01..US-05) and HTTP codes (`400`, `403`, `409`, `502`) in every prompt. Rotating from Product/Spec Owner (S1–5) to QA/Test Lead (S6–10) shifted my focus to live browser checks via Playwright MCP.
+2. **Saved vs. cost time:** `.mcp.json` (`@playwright/mcp@latest`) saved huge time—driving live Chromium flows, accessibility snapshots, and `375px` checks in minutes. The agent cost rework in Sessions 3 and 5 by returning `400` instead of `409` on full events, showing Edit/Delete to non-owners, and wiping saved AI promos on a `502` error.
+3. **Explain line by line vs. not:** I can explain `docs/PRD.md`, `EventsPage.tsx`, `EventCard.tsx`, `AuthPage`/`AuthModal`, US-05 AI Promo error-preservation state, and `.mcp.json` flows line by line. I cannot explain `express-rate-limit` factory wiring or Prisma migration SQL line by line because Nguyên and Minh owned those layers.
+4. **Personal rules:**
+   - Anchor prompts to Given/When/Then criteria and exact HTTP status codes.
+   - Reject out-of-scope additions (e.g., unsolicited "Forgot Password" flows).
+   - Verify loading, double-click, and failure (`403`/`409`/`502`) states in a real browser.
+   - Treat accessibility labels and `375px` responsiveness as core acceptance criteria.
