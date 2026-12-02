@@ -1,15 +1,18 @@
 import { useCallback, useEffect, useState } from "react";
 import { fetchClubs } from "../api/clubs-api";
 import { createEvent, deleteEvent, fetchEvents, updateEvent } from "../api/events-api";
+import { cancelRegistration, registerForEvent } from "../api/registrations-api";
+import { AttendeesModal } from "../components/AttendeesModal";
 import { AuthModal, type AuthModalMode } from "../components/AuthModal";
 import { ClubSection } from "../components/ClubSection";
 import { EventCard } from "../components/EventCard";
 import { EventForm } from "../components/EventForm";
+import { MyRegistrationsSection } from "../components/MyRegistrationsSection";
 import { useAuth } from "../context/AuthContext";
 import type { Club } from "../types/club";
 import type { ClubEvent, EventCategory, EventPayload, EventStatus } from "../types/event";
 
-type ActiveTab = "events" | "clubs";
+type ActiveTab = "events" | "clubs" | "tickets";
 
 export function EventsPage() {
   const { user, loading: authLoading, logout } = useAuth();
@@ -30,7 +33,12 @@ export function EventsPage() {
   const [categoryFilter, setCategoryFilter] = useState<EventCategory | "">("");
   const [statusFilter, setStatusFilter] = useState<EventStatus | "">("");
 
+  const [busyEventId, setBusyEventId] = useState<string | null>(null);
+  const [attendeesEvent, setAttendeesEvent] = useState<ClubEvent | null>(null);
+  const [ticketsRefreshKey, setTicketsRefreshKey] = useState(0);
+
   const isOrganizer = user?.role === "ORGANIZER";
+  const currentUserId = user?.id ?? null;
 
   const loadEvents = useCallback(async () => {
     setLoading(true);
@@ -60,7 +68,7 @@ export function EventsPage() {
 
   useEffect(() => {
     void loadEvents();
-  }, [loadEvents]);
+  }, [loadEvents, currentUserId]);
 
   useEffect(() => {
     void loadClubs();
@@ -73,6 +81,15 @@ export function EventsPage() {
     }
   }, [isOrganizer, editing]);
 
+  useEffect(() => {
+    if (!user) {
+      if (activeTab === "tickets") {
+        setActiveTab("events");
+      }
+      setAttendeesEvent(null);
+    }
+  }, [user, activeTab]);
+
   function openAuth(mode: AuthModalMode) {
     setAuthModalMode(mode);
     setAuthModalOpen(true);
@@ -82,6 +99,8 @@ export function EventsPage() {
     logout();
     setEditing(null);
     setFormError(null);
+    setAttendeesEvent(null);
+    setActiveTab("events");
   }
 
   async function handleSave(payload: EventPayload) {
@@ -111,9 +130,42 @@ export function EventsPage() {
     try {
       await deleteEvent(event.id);
       if (editing?.id === event.id) setEditing(null);
+      if (attendeesEvent?.id === event.id) setAttendeesEvent(null);
       await loadEvents();
+      setTicketsRefreshKey((prev) => prev + 1);
     } catch (err) {
       setLoadError(err instanceof Error ? err.message : "Failed to delete event");
+    }
+  }
+
+  async function handleRegister(event: ClubEvent) {
+    setBusyEventId(event.id);
+    setLoadError(null);
+    try {
+      await registerForEvent(event.id);
+      await loadEvents();
+      setTicketsRefreshKey((prev) => prev + 1);
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : "Failed to register for event");
+    } finally {
+      setBusyEventId(null);
+    }
+  }
+
+  async function handleCancelRegistration(event: ClubEvent) {
+    if (!window.confirm(`Cancel your registration for "${event.title}"?`)) {
+      return;
+    }
+    setBusyEventId(event.id);
+    setLoadError(null);
+    try {
+      await cancelRegistration(event.id);
+      await loadEvents();
+      setTicketsRefreshKey((prev) => prev + 1);
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : "Failed to cancel registration");
+    } finally {
+      setBusyEventId(null);
     }
   }
 
@@ -144,6 +196,17 @@ export function EventsPage() {
               >
                 Clubs
               </button>
+              {user && (
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === "tickets"}
+                  className={`nav-tab${activeTab === "tickets" ? " active" : ""}`}
+                  onClick={() => setActiveTab("tickets")}
+                >
+                  My Tickets
+                </button>
+              )}
             </div>
           </div>
 
@@ -217,13 +280,14 @@ export function EventsPage() {
                 <div className="info-banner-content">
                   {user ? (
                     <p>
-                      You are signed in as a <strong>Member</strong>. To create, edit, or delete
-                      club events, sign in with an <strong>Organizer</strong> account.
+                      You are signed in as a <strong>Member</strong>. Reserve seats on published
+                      events below and manage them in <strong>My Tickets</strong>.
                     </p>
                   ) : (
                     <p>
-                      Browsing as a guest. Sign in or create an <strong>Organizer</strong> account
-                      to publish and manage your club&apos;s events.
+                      Browsing as a guest. Sign in to register for events, or create an{" "}
+                      <strong>Organizer</strong> account to publish and manage your club&apos;s
+                      events.
                     </p>
                   )}
                 </div>
@@ -279,6 +343,7 @@ export function EventsPage() {
                   <option value="">All statuses</option>
                   <option value="DRAFT">DRAFT</option>
                   <option value="PUBLISHED">PUBLISHED</option>
+                  <option value="FULL">FULL</option>
                   <option value="CLOSED">CLOSED</option>
                   <option value="COMPLETED">COMPLETED</option>
                 </select>
@@ -321,17 +386,28 @@ export function EventsPage() {
                     key={event.id}
                     event={event}
                     currentUser={user}
+                    registrationBusy={busyEventId === event.id}
                     onEdit={(ev) => {
                       setEditing(ev);
                       setFormError(null);
                       window.scrollTo({ top: 0, behavior: "smooth" });
                     }}
                     onDelete={(ev) => void handleDelete(ev)}
+                    onRegister={(ev) => void handleRegister(ev)}
+                    onCancelRegistration={(ev) => void handleCancelRegistration(ev)}
+                    onOpenAttendees={(ev) => setAttendeesEvent(ev)}
                   />
                 ))}
               </section>
             )}
           </section>
+        ) : activeTab === "tickets" && user ? (
+          <MyRegistrationsSection
+            currentUser={user}
+            refreshKey={ticketsRefreshKey}
+            onRegistrationCancelled={loadEvents}
+            onBrowseEvents={() => setActiveTab("events")}
+          />
         ) : (
           <ClubSection
             currentUser={user}
@@ -345,6 +421,15 @@ export function EventsPage() {
         isOpen={authModalOpen}
         initialMode={authModalMode}
         onClose={() => setAuthModalOpen(false)}
+      />
+
+      <AttendeesModal
+        event={attendeesEvent}
+        onClose={() => setAttendeesEvent(null)}
+        onRegistrationsChanged={() => {
+          void loadEvents();
+          setTicketsRefreshKey((prev) => prev + 1);
+        }}
       />
     </div>
   );

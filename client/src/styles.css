@@ -338,6 +338,21 @@ button:focus-visible {
   background: var(--danger-hover);
 }
 
+.btn.danger-outline {
+  background: #fff;
+  color: var(--danger);
+  border-color: #fecaca;
+}
+
+.btn.danger-outline:hover:not(:disabled) {
+  background: #fef2f2;
+  border-color: #fca5a5;
+}
+
+.btn-full-width {
+  width: 100%;
+}
+
 .error-banner {
   background: #fef2f2;
   color: #991b1b;
@@ -428,6 +443,11 @@ button:focus-visible {
 .status-published {
   background: #ecfdf5;
   color: #065f46;
+}
+
+.status-full {
+  background: #fee2e2;
+  color: #991b1b;
 }
 
 .status-closed {
@@ -652,6 +672,247 @@ button:focus-visible {
   margin-top: 6px;
 }
 
+/* Seat Capacity Progress Bar & Registrations */
+.card-meta-wide {
+  grid-column: 1 / -1;
+}
+
+.capacity-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.capacity-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.82rem;
+}
+
+.capacity-label {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.capacity-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text);
+}
+
+.capacity-full-tag {
+  background: #fee2e2;
+  color: #991b1b;
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  text-transform: uppercase;
+}
+
+.capacity-bar {
+  width: 100%;
+  height: 8px;
+  background: #e2e8f0;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.capacity-bar-fill {
+  height: 100%;
+  background: var(--primary);
+  border-radius: 999px;
+  transition: width 0.25s ease, background-color 0.2s ease;
+}
+
+.capacity-bar-fill.is-warning {
+  background: #d97706;
+}
+
+.capacity-bar-fill.is-full {
+  background: var(--danger);
+}
+
+.card-footer {
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.registration-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.organizer-actions {
+  margin-top: 0;
+  padding-top: 0;
+  flex-wrap: wrap;
+}
+
+.reg-status-badge {
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.reg-status-registered {
+  background: #dbeafe;
+  color: #1e40af;
+}
+
+.reg-status-checked_in {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.ticket-actions {
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+  align-items: center;
+}
+
+.ticket-locked-note {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+/* Attendees Modal */
+.modal-dialog-wide {
+  max-width: 680px;
+}
+
+.attendees-modal-heading {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+}
+
+.attendees-modal-heading h2 {
+  word-break: break-word;
+}
+
+.attendees-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  margin-bottom: 14px;
+}
+
+.attendees-stats {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.attendees-stat-pill {
+  font-size: 0.84rem;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 3px 10px;
+}
+
+.attendees-stat-pill.checked-in {
+  background: #f0fdf4;
+  border-color: #bbf7d0;
+  color: #166534;
+}
+
+.attendee-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  margin-bottom: 12px;
+}
+
+.attendee-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+}
+
+.attendee-table th,
+.attendee-table td {
+  padding: 10px 12px;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+
+.attendee-table thead th {
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+
+.attendee-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.attendee-identity {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 140px;
+}
+
+.attendee-name {
+  font-weight: 600;
+  color: var(--text);
+  word-break: break-word;
+}
+
+.attendee-email {
+  font-size: 0.8rem;
+  color: var(--muted);
+  word-break: break-all;
+}
+
+.attendee-time {
+  color: var(--muted);
+  font-size: 0.82rem;
+  white-space: nowrap;
+}
+
+.attendee-action-col {
+  text-align: right;
+  white-space: nowrap;
+}
+
 @media (max-width: 600px) {
   .form-grid {
     grid-template-columns: 1fr;
@@ -664,6 +925,15 @@ button:focus-visible {
   .nav-left {
     width: 100%;
     justify-content: space-between;
+  }
+
+  .nav-tabs {
+    max-width: 100%;
+  }
+
+  .nav-tab {
+    padding: 6px 10px;
+    font-size: 0.84rem;
   }
 
   .nav-auth {
@@ -696,5 +966,38 @@ button:focus-visible {
 
   .info-banner-actions .btn {
     flex: 1 1 auto;
+  }
+
+  .organizer-actions {
+    justify-content: flex-start;
+  }
+
+  .modal-backdrop {
+    padding: 10px;
+  }
+
+  .modal-dialog {
+    padding: 16px;
+  }
+
+  .attendees-summary {
+    align-items: stretch;
+  }
+
+  .attendees-summary .btn {
+    width: 100%;
+  }
+
+  .attendee-table th,
+  .attendee-table td {
+    padding: 8px;
+  }
+
+  .attendee-time {
+    display: none;
+  }
+
+  .attendee-table thead th:nth-child(2) {
+    display: none;
   }
 }

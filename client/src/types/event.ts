@@ -1,5 +1,6 @@
 export type EventCategory = "WORKSHOP" | "TALKSHOW" | "COMPETITION" | "SOCIAL";
-export type EventStatus = "DRAFT" | "PUBLISHED" | "CLOSED" | "COMPLETED";
+export type EventStatus = "DRAFT" | "PUBLISHED" | "FULL" | "CLOSED" | "COMPLETED";
+export type RegistrationStatus = "REGISTERED" | "CHECKED_IN";
 
 export interface EventOrganizer {
   id: string;
@@ -27,6 +28,12 @@ export interface ClubEvent {
   clubId?: string | null;
   organizer?: EventOrganizer | null;
   club?: EventClubRef | null;
+  _count?: {
+    registrations: number;
+  };
+  registeredCount?: number;
+  isRegistered?: boolean;
+  myRegistrationStatus?: RegistrationStatus | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -41,4 +48,29 @@ export interface EventPayload {
   capacity: number;
   status: EventStatus;
   description: string;
+}
+
+export interface RegistrationUser {
+  id: string;
+  name: string;
+  email: string;
+  role?: string;
+}
+
+export interface EventRegistrationItem {
+  id: string;
+  eventId: string;
+  userId: string;
+  status: RegistrationStatus;
+  createdAt: string;
+  user: RegistrationUser;
+}
+
+export interface MyRegistrationItem {
+  id: string;
+  eventId: string;
+  userId: string;
+  status: RegistrationStatus;
+  createdAt: string;
+  event: ClubEvent;
 }

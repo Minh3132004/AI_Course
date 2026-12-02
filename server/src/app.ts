@@ -3,6 +3,7 @@ import express, { type NextFunction, type Request, type Response } from "express
 import { authRouter } from "./routes/auth.js";
 import { clubsRouter } from "./routes/clubs.js";
 import { eventsRouter } from "./routes/events.js";
+import { meRouter } from "./routes/me.js";
 
 export function createApp() {
   const app = express();
@@ -17,6 +18,7 @@ export function createApp() {
   app.use("/api/auth", authRouter);
   app.use("/api/clubs", clubsRouter);
   app.use("/api/events", eventsRouter);
+  app.use("/api/me", meRouter);
 
   app.use((_req, res) => {
     res.status(404).json({ error: "Route not found" });
