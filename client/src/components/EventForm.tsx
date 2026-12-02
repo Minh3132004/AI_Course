@@ -1,8 +1,10 @@
 import { useEffect, useState, type SyntheticEvent } from "react";
+import type { Club } from "../types/club";
 import type { ClubEvent, EventCategory, EventPayload, EventStatus } from "../types/event";
 
 interface EventFormProps {
   editing: ClubEvent | null;
+  clubs?: Club[];
   submitting: boolean;
   serverError: string | null;
   onSubmit: (payload: EventPayload) => Promise<void>;
@@ -24,11 +26,13 @@ function defaultStartTime(): string {
 
 export function EventForm({
   editing,
+  clubs = [],
   submitting,
   serverError,
   onSubmit,
   onCancelEdit,
 }: EventFormProps) {
+  const [clubId, setClubId] = useState("");
   const [clubName, setClubName] = useState("");
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState<EventCategory>("WORKSHOP");
@@ -41,6 +45,7 @@ export function EventForm({
 
   useEffect(() => {
     if (editing) {
+      setClubId(editing.clubId ?? "");
       setClubName(editing.clubName);
       setTitle(editing.title);
       setCategory(editing.category);
@@ -51,8 +56,8 @@ export function EventForm({
       setDescription(editing.description);
       setValidationError(null);
     } else {
+      setClubId("");
       setClubName("");
-      setTitle("");
       setCategory("WORKSHOP");
       setLocation("");
       setStartsAt(defaultStartTime());
@@ -62,6 +67,26 @@ export function EventForm({
       setValidationError(null);
     }
   }, [editing]);
+
+  function handleClubSelect(selectedId: string) {
+    setClubId(selectedId);
+    if (selectedId) {
+      const matched = clubs.find((c) => c.id === selectedId);
+      if (matched) {
+        setClubName(matched.name);
+      }
+    }
+  }
+
+  function handleClubNameChange(value: string) {
+    setClubName(value);
+    if (clubId) {
+      const matched = clubs.find((c) => c.id === clubId);
+      if (!matched || matched.name !== value) {
+        setClubId("");
+      }
+    }
+  }
 
   async function handleSubmit(e: SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -97,8 +122,9 @@ export function EventForm({
       return;
     }
 
-    await onSubmit({
+    const payload: EventPayload = {
       clubName: cleanClub,
+      ...(clubId ? { clubId } : {}),
       title: cleanTitle,
       category,
       location: cleanLocation,
@@ -106,7 +132,9 @@ export function EventForm({
       capacity: cap,
       status,
       description: description.trim(),
-    });
+    };
+
+    await onSubmit(payload);
   }
 
   const displayedError = validationError ?? serverError;
@@ -129,11 +157,25 @@ export function EventForm({
       )}
 
       <div className="form-grid">
+        {clubs.length > 0 && (
+          <label className="field field-wide">
+            <span>Select a registered club (optional)</span>
+            <select value={clubId} onChange={(e) => handleClubSelect(e.target.value)}>
+              <option value="">— Type a custom club name below —</option>
+              {clubs.map((club) => (
+                <option key={club.id} value={club.id}>
+                  {club.name} ({club.code})
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+
         <label className="field">
           <span>Club name *</span>
           <input
             value={clubName}
-            onChange={(e) => setClubName(e.target.value)}
+            onChange={(e) => handleClubNameChange(e.target.value)}
             placeholder="e.g. F-Code, JS Club, F-Media"
           />
         </label>
@@ -197,7 +239,7 @@ export function EventForm({
         </label>
 
         <label className="field field-wide">
-          <span>Description & agenda (optional)</span>
+          <span>Description &amp; agenda (optional)</span>
           <textarea
             rows={2}
             value={description}
@@ -215,4 +257,3 @@ export function EventForm({
     </form>
   );
 }
-
