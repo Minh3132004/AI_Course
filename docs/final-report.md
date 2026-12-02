@@ -1,6 +1,6 @@
 # Final Report – ClubHub (Nhom01)
 
-> **Course:** Course 4 – The Modern AI Software Developer | **Team:** Nhom01 (FPT University SE) | **Release:** `v1.0` | **Length target:** <= 6 pages
+> **Course:** Course 4 – The Modern AI Software Developer | **Team:** Nhom01 (FPT University SE) | **Release:** `v2.0` (Gói A – 35+ features, 11 PostgreSQL models) | **Length target:** <= 6 pages
 
 ---
 
@@ -17,24 +17,25 @@ Student clubs at FPT University (e.g., F-Code, JS Club, DSC, F-Media, music and 
 
 ## 2. Solution
 
-**ClubHub** centralizes university club management, event discovery, atomic seat registration, organizer check-in/CSV reporting, and AI-assisted event promotion in a single responsive web application. Full acceptance criteria live in [`docs/PRD.md`](PRD.md).
+**ClubHub** centralizes university club management, event discovery, atomic seat/waitlist registration with QR tickets, organizer check-in/broadcast/CSV reporting, campus analytics, and AI-assisted event promotion and feedback summaries in a single responsive web application—delivering **35+ features across 11 PostgreSQL models** (`User`, `Club`, `Event`, `EventRegistration`, `ClubMembership`, `ClubAnnouncement`, `ClubFollow`, `EventBookmark`, `EventComment`, `EventFeedback`, `Notification`). Full acceptance criteria and the v2 Gói A feature matrix live in [`docs/PRD.md`](PRD.md).
 
 ### Delivered Capabilities
 
 | Story / Scope | Feature | Key Behavior & Verification |
 |---------------|---------|-----------------------------|
 | **US-01 (Must)** | Club Event CRUD | Organizers create, edit, publish/close, and delete events (`POST/PUT/DELETE /api/events`) with `zod` validation (`capacity` 5–500, category/status enums). |
-| **US-02 (Must)** | Event Discovery & Filtering | Guests and students filter by club, category (`WORKSHOP`, `TALKSHOW`, `COMPETITION`, `SOCIAL`), and status (`DRAFT`, `PUBLISHED`, `CLOSED`, `COMPLETED`) with empty-state feedback (`"No events match your filter."`). |
-| **US-03 (Must)** | JWT Auth & Ownership Guards | `bcryptjs` (10 rounds) + Bearer JWT (`POST /api/auth/register`, `/login`, `GET /api/auth/me`). Server derives actor exclusively from `req.user.id` and returns `403` on non-owner edits/deletes or cross-club `clubId` linking. |
-| **US-04 (Must)** | Atomic Seat Registration & My Tickets | `POST/DELETE /api/events/:id/register` uses `prisma.$transaction` so concurrent last-seat requests never exceed capacity (`409` on full, closed, or duplicate). `GET /api/me/registrations` powers **My Tickets**. |
-| **US-05 (Must)** | AI Event Promo & Prep Checklist | `POST/PUT /api/events/:id/ai-promo` generates a social post, hashtags, and editable organizer checklist (`energetic \| professional \| casual`) via Anthropic/OpenAI API (with `local-template` fallback), saves to `Event.aiPromoJson`, and returns `502` without mutating saved data if upstream fails. |
-| **US-06 (Should)** | Club Directory & Profiles | Public `/clubs` directory and owner-guarded CRUD (`GET/POST/PUT/DELETE /api/clubs`) blocking deletion (`409`) when events remain linked. |
-| **US-07 (Could)** | Attendee Check-In, Stats & CSV Export | Organizers toggle `REGISTERED <-> CHECKED_IN`, inspect fill rate via `GET /api/events/:id/stats`, and export formula-safe `text/csv` rosters (`GET /api/events/:id/registrations/export`). |
+| **US-02 (Must)** | Event Discovery & Filtering | Guests and students filter by club, category (`WORKSHOP`, `TALKSHOW`, `COMPETITION`, `SOCIAL`), and status (`DRAFT`, `PUBLISHED`, `FULL`, `CLOSED`, `COMPLETED`) with empty-state feedback (`"No events match your filter."`). |
+| **US-03 (Must)** | JWT Auth, Roles & Ownership Guards | `bcryptjs` (10 rounds) + Bearer JWT (`MEMBER`, `ORGANIZER`, `ADMIN`). Server derives actor exclusively from `req.user.id` and returns `403` on non-owner edits/deletes or cross-club `clubId` linking. |
+| **US-04 (Must)** | Atomic Seat Registration, Waitlist & QR | `POST/DELETE /api/events/:id/register` uses `prisma.$transaction` for seat caps, ±90 min schedule-conflict prevention (`409`), FIFO waitlist auto-promotion, and unique `ticketCode` QR badges (`GET /api/me/registrations`). |
+| **US-05 (Must)** | AI Event Promo & Feedback Summary | `POST/PUT /api/events/:id/ai-promo` generates editable social posts, hashtags, and checklists; `POST /api/events/:id/ai-feedback-summary` summarizes attendee ratings/comments (Anthropic/OpenAI + `local-template` fallback; `502` safe). |
+| **US-06 (Should)** | Club Directory & Community | `/clubs` directory & owner CRUD plus `ClubMembership` join requests & role assignment (`MEMBER`/`CORE_TEAM`/`PRESIDENT`), pinned `ClubAnnouncement` posts, and `ClubFollow` subscriptions. |
+| **US-07 (Could)** | Manual & QR Check-In, Stats & CSV | Organizers toggle `REGISTERED <-> CHECKED_IN`, scan/submit QR `ticketCode` (`POST /api/events/:id/checkin-qr`), inspect fill rate (`/stats`), and export formula-safe `text/csv` rosters. |
+| **v2 Gói A (Expansion)** | Profile, Admin, Engagement & Analytics | Student profile/password/organizer upgrade (`/api/me/*`), Admin user lock/unlock & organizer approval (`/api/admin/*`), Calendar Month View, `EventBookmark`, `EventComment` Q&A, 1–5★ `EventFeedback`, in-app `Notification` & attendee broadcast, and Campus Analytics (`GET /api/analytics/overview`). |
 
 ### Main User Flow (UI Screens)
-1. **Events Dashboard (`/`):** `DashboardHero` summary metrics, filter bar, responsive event grid with live seat progress bars, and `EventDetailModal` (built on `client/src/styles/tokens.css`, verified at `375px` mobile and WCAG AA contrast in [`docs/mvp-a11y-checklist.md`](mvp-a11y-checklist.md)).
-2. **Auth Modal & Role Views:** Sign Up / Sign In modal (`MEMBER` / `ORGANIZER` role selector for Demo Day testing) with WAI-ARIA tabs and focus trapping.
-3. **Organizer Controls:** Club Directory CRUD, `AttendeesModal` (live stats, door check-in toggle, CSV export), and `AiPromoModal` (tone selector, live generation, editable post/hashtags/checklist persistence).
+1. **Events Dashboard & Calendar (`/`):** `DashboardHero` metrics, filter bar, Grid / `EventCalendarView` toggle, responsive event grid with bookmarks & live seat progress bars, and `EventDetailModal` (Q&A comments, 1–5★ feedback, AI feedback summary, organizer broadcast; verified at `375px` mobile and WCAG AA contrast in [`docs/mvp-a11y-checklist.md`](mvp-a11y-checklist.md)).
+2. **Auth, My Tickets & Profile/Admin:** Sign Up / Sign In modal (`isActive` guard), My Tickets with `QrTicketBadge` & Bookmarks, `NotificationsBell` unread drawer, and `ProfileAdminSection` (profile, password, organizer upgrade, Admin user/request controls).
+3. **Clubs, Organizer Controls & Analytics:** Club Directory with join/approval/announcements/follow, `AttendeesModal` (manual + QR check-in, stats, CSV export), `AiPromoModal`, and `AnalyticsSection` campus overview.
 
 ---
 
@@ -79,8 +80,8 @@ Rather than ad-hoc prompting, Nhom01 treated agent configuration as versioned en
 ## 5. Quality
 
 ### Automated Testing & CI (`.github/workflows/ci.yml`)
-- **45+ server integration & unit tests (`server/tests/`):** Vitest + Supertest covering auth, clubs, events CRUD/filtering, atomic seat registrations (`409` capacity/closed/duplicate), attendance `/stats`, CSV formula neutralization, AI promo generation/fallback/`502` preservation, `/health`, and security controls (`helmet`, CORS, cross-club IDOR, `413` payload cap, `429` rate limits).
-- **15 client component tests (`client/tests/`):** Vitest + React Testing Library (`DashboardHero.test.tsx`, `EventCard.test.tsx`, `EventForm.test.tsx`) validating rendering, permissions, form validation, and interactions.
+- **58+ server integration & unit tests (`server/tests/`):** Vitest + Supertest covering auth, clubs, events CRUD/filtering, atomic seat/waitlist registrations (`409` capacity/closed/duplicate/±90 min conflict, FIFO auto-promotion, QR check-in), attendance `/stats`, CSV formula neutralization, AI promo & AI feedback summary (`502` preservation), `/health`, security controls (`helmet`, CORS, cross-club IDOR, `413` payload cap, `429` rate limits), and Gói A suites (`package-a-core.test.ts`, `package-a-engagement.test.ts`).
+- **19+ client component tests (`client/tests/`):** Vitest + React Testing Library (`DashboardHero.test.tsx`, `EventCard.test.tsx`, `EventForm.test.tsx`, `PackageA.test.tsx`) validating rendering, permissions, form validation, calendar/QR/analytics/profile flows, and interactions.
 - **Playwright E2E (`e2e/clubhub.spec.ts`):** Full cross-role journey (Organizer creates event -> Student registers -> verifies `My Tickets` -> cancels -> seat count decrements) using accessible `getByRole`/`getByLabel` locators.
 - **GitHub Actions CI:** Every PR and push to `main` runs against a real `postgres:16-alpine` service container (`npm ci` -> `npm audit --omit=dev --audit-level=critical` -> `prisma migrate deploy` -> `lint` -> `typecheck` -> `npm test` -> `npm run build` -> Playwright Chromium E2E) plus a dedicated `security` job running `semgrep scan --config auto --error`.
 
@@ -110,13 +111,13 @@ Rather than ad-hoc prompting, Nhom01 treated agent configuration as versioned en
 
 Roles rotated after Session 6 so every member owned two distinct engineering disciplines across the 10-week course:
 
-| Member | Role(s) S1–5 -> S6–10 | Main Features & Artifacts Owned | PRs Authored / Reviewed |
-|--------|-----------------------|---------------------------------|-------------------------|
-| **Vũ Bình Minh** (`DE180352`) | Tech Lead -> Reviewer | Monorepo scaffold & Prisma PostgreSQL schema (`User`, `Club`, `Event`, `EventRegistration`); JWT auth & clubs services; ESLint v9 & GitHub Actions Postgres 16 CI; `/pr-ready` command; `tokens.css` design system, generated UI integration & `docs/mvp-a11y-checklist.md`; Session 8–10 PR reviews | 6 authored / 7 reviewed |
-| **Lê Trần Nhật Huy** (`DE180335`) | Product/Spec Owner -> QA/Test Lead | `docs/problem-statement.md` & `docs/PRD.md` (US-01..US-08); Auth/Registration UI alignment with PRD acceptance criteria; US-05 AI Promo spec & `.mcp.json` Playwright MCP interactive verification; S6–10 regression, E2E & Demo Day verification | 5 authored / 6 reviewed |
-| **Phan Trung Hiếu** (`DE180347`) | QA/Test Lead -> Security & DevOps Lead | Atomic `prisma.$transaction` capacity fix & 14-case edge-case QA; Vitest/Supertest/RTL/Playwright test stack & test-first `GET /api/events/:id/stats`; `/test-and-fix` command; S9 Render/Vercel deployment, `GET /health`, `pino` logging, `docs/runbook.md` & incident drill coordination | 5 authored / 6 reviewed |
-| **Ngụy Như Phan Nguyên** (`DE180402`) | Security & DevOps Lead -> Tech Lead | `docker-compose.yml`, bcrypt/JWT secret hygiene & `.env.example`; `security-auditor` read-only subagent; Session 7 security audit (`docs/security-report.md`), 4 security fixes (Helmet/CORS, cross-club IDOR, rate limiting, prompt/CSV sanitization) & Semgrep CI; S6–10 architecture coordination & `db:seed` | 5 authored / 7 reviewed |
-| **Nguyễn Xuân Trường** (`DE190310`) | Reviewer -> Product/Spec Owner | Centralized `client/src/api/http.ts`, email lowercase normalization & public club projection cleanup; read-only `code-reviewer` subagent (`.claude/agents/code-reviewer.md`); Session 8 cross-team review comparison (`docs/review-comparison.md`) & bug hunt (`docs/bug-hunt.md`); S6–10 MVP scope, Final Report & Demo Day script | 5 authored / 8 reviewed |
+| Member | Role(s) S1–5 -> S6–10 | Main Features, v2 Gói A Domain & Artifacts Owned | PRs Authored / Reviewed |
+|--------|-----------------------|--------------------------------------------------|-------------------------|
+| **Vũ Bình Minh** (`DE180352`) | Tech Lead -> Reviewer | Monorepo scaffold & 11-model Prisma PostgreSQL schema; JWT auth, clubs & ESLint/CI; `/pr-ready` & `tokens.css` a11y; **Gói A Domain 1 (Profile & Admin Governance):** profile editor, change password, request organizer upgrade, Admin user lock/unlock & organizer approval (`/api/me/*`, `/api/admin/*`, `ProfileAdminSection`) | 7 authored / 8 reviewed |
+| **Lê Trần Nhật Huy** (`DE180335`) | Product/Spec Owner -> QA/Test Lead | `docs/problem-statement.md`, `docs/PRD.md`, US-05 AI Promo spec & Playwright MCP verification; **Gói A Domain 2 (Club Community):** `ClubMembership` join requests, owner approval & role assignment (`MEMBER`/`CORE_TEAM`/`PRESIDENT`), pinned `ClubAnnouncement`, and `ClubFollow` | 6 authored / 7 reviewed |
+| **Phan Trung Hiếu** (`DE180347`) | QA/Test Lead -> Security & DevOps Lead | Atomic `prisma.$transaction` capacity fix, Vitest/RTL/Playwright test stack, `/test-and-fix`, Render/Vercel deploy, `/health`, `pino` & `docs/runbook.md`; **Gói A Domain 3 (Event Discovery & Engagement):** Calendar Month View (`EventCalendarView`), `EventBookmark`, `EventComment` Q&A & 1–5★ `EventFeedback` | 6 authored / 7 reviewed |
+| **Ngụy Như Phan Nguyên** (`DE180402`) | Security & DevOps Lead -> Tech Lead | `docker-compose.yml`, `security-auditor` subagent, Session 7 security audit & 4 fixes, Semgrep CI & `db:seed`; **Gói A Domain 4 (Smart Ticketing & Attendance):** Waitlist auto-promotion, QR `ticketCode` (`QrTicketBadge`), Organizer QR check-in (`/checkin-qr`) & ±90 min schedule conflict prevention | 6 authored / 8 reviewed |
+| **Nguyễn Xuân Trường** (`DE190310`) | Reviewer -> Product/Spec Owner | Centralized `client/src/api/http.ts`, `code-reviewer` subagent, Session 8 review comparison & bug hunt, Final Report & Demo Day script; **Gói A Domain 5 (Insights, AI & Communications):** AI Feedback Summary, in-app `Notification` & `NotificationsBell`, organizer event broadcast & Campus Analytics Dashboard (`/api/analytics/overview`) | 6 authored / 9 reviewed |
 
 ---
 
@@ -129,5 +130,5 @@ Roles rotated after Session 6 so every member owned two distinct engineering dis
 
 ### Next Steps & EXE101 Potential
 ClubHub directly addresses a recurring campus pain point across all FPT University campuses (Da Nang, Hanoi, Ho Chi Minh City, Can Tho, Quy Nhon) and can expand into a viable **EXE101** startup product:
-- **Near-term product roadmap:** QR-code ticket generation & mobile camera check-in at event doors; automated waitlist promotion when a student cancels; organizer role verification via club invite codes or Student Affairs approval; Zod v4 / Prisma v7 dependency upgrades.
+- **Near-term product roadmap (post-v2):** Live mobile camera QR scanning (building on v2 `ticketCode` + `/checkin-qr`), WebSocket/push delivery for in-app notifications, university FeID SSO integration, and Zod v4 / Prisma v7 dependency upgrades.
 - **EXE101 commercial path:** Multi-campus tenant portal for university Student Affairs offices (attendance compliance reports, club budget & sponsorship tracking, and paid workshop ticketing via VietQR/VNPay for external tech seminars and hackathons).

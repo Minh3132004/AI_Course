@@ -1,6 +1,6 @@
 import jwt from "jsonwebtoken";
 
-export type UserRole = "MEMBER" | "ORGANIZER";
+export type UserRole = "MEMBER" | "ORGANIZER" | "ADMIN";
 
 export interface JwtUserPayload {
   sub: string;
@@ -24,7 +24,7 @@ function getJwtSecret(): string {
 }
 
 function isUserRole(value: unknown): value is UserRole {
-  return value === "MEMBER" || value === "ORGANIZER";
+  return value === "MEMBER" || value === "ORGANIZER" || value === "ADMIN";
 }
 
 export function signToken(payload: JwtUserPayload): string {

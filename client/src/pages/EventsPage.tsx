@@ -1,17 +1,27 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { fetchClubs } from "../api/clubs-api";
+import {
+  bookmarkEvent,
+  fetchMyBookmarks,
+  removeEventBookmark,
+} from "../api/engagement-api";
 import { createEvent, deleteEvent, fetchEvents, updateEvent } from "../api/events-api";
 import { cancelRegistration, registerForEvent } from "../api/registrations-api";
 import { AiPromoModal } from "../components/AiPromoModal";
+import { AnalyticsSection } from "../components/AnalyticsSection";
 import { AttendeesModal } from "../components/AttendeesModal";
 import { AuthModal, type AuthModalMode } from "../components/AuthModal";
 import { ClubSection } from "../components/ClubSection";
+import { EventCalendarView } from "../components/EventCalendarView";
 import { EventCard } from "../components/EventCard";
 import { EventForm } from "../components/EventForm";
 import { DashboardHero } from "../components/generated/DashboardHero";
 import { EventDetailModal } from "../components/generated/EventDetailModal";
 import { MyRegistrationsSection } from "../components/MyRegistrationsSection";
+import { NotificationsBell } from "../components/NotificationsBell";
+import { ProfileAdminSection } from "../components/ProfileAdminSection";
 import { useAuth } from "../context/AuthContext";
+import type { AuthUser } from "../types/auth";
 import type { Club } from "../types/club";
 import type {
   AiPromoData,
@@ -21,17 +31,21 @@ import type {
   EventStatus,
 } from "../types/event";
 
-type ActiveTab = "events" | "clubs" | "tickets";
+type ActiveTab = "events" | "clubs" | "tickets" | "analytics" | "profile";
+type EventsViewMode = "list" | "calendar";
 
 export function EventsPage() {
   const { user, loading: authLoading, logout } = useAuth();
 
   const [activeTab, setActiveTab] = useState<ActiveTab>("events");
+  const [eventsViewMode, setEventsViewMode] = useState<EventsViewMode>("list");
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authModalMode, setAuthModalMode] = useState<AuthModalMode>("signin");
+  const [profileOverride, setProfileOverride] = useState<AuthUser | null>(null);
 
   const [events, setEvents] = useState<ClubEvent[]>([]);
   const [clubs, setClubs] = useState<Club[]>([]);
+  const [bookmarkedEvents, setBookmarkedEvents] = useState<ClubEvent[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
@@ -43,16 +57,40 @@ export function EventsPage() {
   const [statusFilter, setStatusFilter] = useState<EventStatus | "">("");
 
   const [busyEventId, setBusyEventId] = useState<string | null>(null);
+  const [bookmarkBusyId, setBookmarkBusyId] = useState<string | null>(null);
   const [detailEventId, setDetailEventId] = useState<string | null>(null);
   const [attendeesEvent, setAttendeesEvent] = useState<ClubEvent | null>(null);
   const [activeAiPromoEvent, setActiveAiPromoEvent] = useState<ClubEvent | null>(null);
   const [ticketsRefreshKey, setTicketsRefreshKey] = useState(0);
+  const [notificationsRefreshKey, setNotificationsRefreshKey] = useState(0);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const eventFormSectionRef = useRef<HTMLDivElement | null>(null);
 
-  const isOrganizer = user?.role === "ORGANIZER";
-  const currentUserId = user?.id ?? null;
+  const displayUser = useMemo<AuthUser | null>(() => {
+    if (!user) return null;
+    if (profileOverride && profileOverride.id === user.id) {
+      return { ...user, ...profileOverride };
+    }
+    return user;
+  }, [user, profileOverride]);
+
+  const isOrganizer =
+    displayUser?.role === "ORGANIZER" || displayUser?.role === "ADMIN";
+  const currentUserId = displayUser?.id ?? null;
+
+  const bookmarkedIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const ev of bookmarkedEvents) {
+      ids.add(ev.id);
+    }
+    for (const ev of events) {
+      if (ev.isBookmarked) {
+        ids.add(ev.id);
+      }
+    }
+    return ids;
+  }, [bookmarkedEvents, events]);
 
   const showToast = useCallback((message: string) => {
     setToastMessage(message);
@@ -92,6 +130,19 @@ export function EventsPage() {
     }
   }, []);
 
+  const loadBookmarks = useCallback(async () => {
+    if (!currentUserId) {
+      setBookmarkedEvents([]);
+      return;
+    }
+    try {
+      const data = await fetchMyBookmarks();
+      setBookmarkedEvents(data);
+    } catch {
+      // ignore if bookmarks endpoint unavailable
+    }
+  }, [currentUserId]);
+
   useEffect(() => {
     void loadEvents();
   }, [loadEvents, currentUserId]);
@@ -99,6 +150,10 @@ export function EventsPage() {
   useEffect(() => {
     void loadClubs();
   }, [loadClubs]);
+
+  useEffect(() => {
+    void loadBookmarks();
+  }, [loadBookmarks]);
 
   useEffect(() => {
     if (!isOrganizer && editing) {
@@ -109,7 +164,9 @@ export function EventsPage() {
 
   useEffect(() => {
     if (!user) {
-      if (activeTab === "tickets") {
+      setProfileOverride(null);
+      setBookmarkedEvents([]);
+      if (activeTab === "tickets" || activeTab === "profile") {
         setActiveTab("events");
       }
       setAttendeesEvent(null);
@@ -124,6 +181,8 @@ export function EventsPage() {
 
   function handleLogout() {
     logout();
+    setProfileOverride(null);
+    setBookmarkedEvents([]);
     setEditing(null);
     setFormError(null);
     setAttendeesEvent(null);
@@ -189,9 +248,26 @@ export function EventsPage() {
       await registerForEvent(event.id);
       await loadEvents();
       setTicketsRefreshKey((prev) => prev + 1);
+      setNotificationsRefreshKey((prev) => prev + 1);
       showToast(`Registered seat for "${event.title}".`);
     } catch (err) {
       setLoadError(err instanceof Error ? err.message : "Failed to register for event");
+    } finally {
+      setBusyEventId(null);
+    }
+  }
+
+  async function handleJoinWaitlist(event: ClubEvent) {
+    setBusyEventId(event.id);
+    setLoadError(null);
+    try {
+      await registerForEvent(event.id, { joinWaitlist: true });
+      await loadEvents();
+      setTicketsRefreshKey((prev) => prev + 1);
+      setNotificationsRefreshKey((prev) => prev + 1);
+      showToast(`Joined waitlist for "${event.title}".`);
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : "Failed to join waitlist");
     } finally {
       setBusyEventId(null);
     }
@@ -207,6 +283,7 @@ export function EventsPage() {
       await cancelRegistration(event.id);
       await loadEvents();
       setTicketsRefreshKey((prev) => prev + 1);
+      setNotificationsRefreshKey((prev) => prev + 1);
       showToast(`Registration cancelled for "${event.title}".`);
     } catch (err) {
       setLoadError(err instanceof Error ? err.message : "Failed to cancel registration");
@@ -215,9 +292,48 @@ export function EventsPage() {
     }
   }
 
+  async function handleToggleBookmark(event: ClubEvent) {
+    if (!displayUser) {
+      openAuth("signin");
+      return;
+    }
+    const alreadySaved = bookmarkedIds.has(event.id);
+    setBookmarkBusyId(event.id);
+    setLoadError(null);
+    try {
+      if (alreadySaved) {
+        await removeEventBookmark(event.id);
+        setBookmarkedEvents((prev) => prev.filter((item) => item.id !== event.id));
+        setEvents((prev) =>
+          prev.map((item) =>
+            item.id === event.id ? { ...item, isBookmarked: false } : item,
+          ),
+        );
+        showToast(`Removed "${event.title}" from bookmarks.`);
+      } else {
+        await bookmarkEvent(event.id);
+        setBookmarkedEvents((prev) =>
+          prev.some((item) => item.id === event.id) ? prev : [event, ...prev],
+        );
+        setEvents((prev) =>
+          prev.map((item) =>
+            item.id === event.id ? { ...item, isBookmarked: true } : item,
+          ),
+        );
+        showToast(`Saved "${event.title}" to bookmarks.`);
+      }
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : "Failed to update bookmark");
+    } finally {
+      setBookmarkBusyId(null);
+    }
+  }
+
   const hasFilters = Boolean(clubFilter || categoryFilter || statusFilter);
   const selectedDetailEvent = detailEventId
-    ? (events.find((ev) => ev.id === detailEventId) ?? null)
+    ? (events.find((ev) => ev.id === detailEventId) ??
+      bookmarkedEvents.find((ev) => ev.id === detailEventId) ??
+      null)
     : null;
 
   return (
@@ -250,7 +366,7 @@ export function EventsPage() {
                 >
                   Clubs
                 </button>
-                {user && (
+                {displayUser && (
                   <button
                     type="button"
                     role="tab"
@@ -261,6 +377,26 @@ export function EventsPage() {
                     My Tickets
                   </button>
                 )}
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === "analytics"}
+                  className={`nav-tab${activeTab === "analytics" ? " active" : ""}`}
+                  onClick={() => setActiveTab("analytics")}
+                >
+                  Analytics
+                </button>
+                {displayUser && (
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={activeTab === "profile"}
+                    className={`nav-tab${activeTab === "profile" ? " active" : ""}`}
+                    onClick={() => setActiveTab("profile")}
+                  >
+                    Profile
+                  </button>
+                )}
               </div>
             </nav>
           </div>
@@ -268,12 +404,17 @@ export function EventsPage() {
           <div className="nav-auth">
             {authLoading ? (
               <span className="auth-status-text">Checking session...</span>
-            ) : user ? (
+            ) : displayUser ? (
               <div className="user-controls">
-                <div className="user-pill" title={user.email}>
-                  <span className="user-name">{user.name}</span>
-                  <span className={`role-badge role-${user.role.toLowerCase()}`}>
-                    {user.role}
+                <NotificationsBell
+                  currentUser={displayUser}
+                  refreshKey={notificationsRefreshKey}
+                  onToast={showToast}
+                />
+                <div className="user-pill" title={displayUser.email}>
+                  <span className="user-name">{displayUser.name}</span>
+                  <span className={`role-badge role-${displayUser.role.toLowerCase()}`}>
+                    {displayUser.role}
                   </span>
                 </div>
                 <button type="button" className="btn secondary btn-sm" onClick={handleLogout}>
@@ -329,7 +470,7 @@ export function EventsPage() {
             <DashboardHero
               events={events}
               clubs={clubs}
-              currentUser={user}
+              currentUser={displayUser}
               onCreateEvent={handleJumpToCreateEvent}
               onSignIn={() => openAuth("signin")}
               onViewTickets={() => setActiveTab("tickets")}
@@ -353,7 +494,7 @@ export function EventsPage() {
             ) : (
               <div className="panel info-banner" role="status">
                 <div className="info-banner-content">
-                  {user ? (
+                  {displayUser ? (
                     <p>
                       You are signed in as a <strong>Member</strong>. Reserve seats on published
                       events below and manage them in <strong>My Tickets</strong>.
@@ -366,7 +507,7 @@ export function EventsPage() {
                     </p>
                   )}
                 </div>
-                {!user && (
+                {!displayUser && (
                   <div className="info-banner-actions">
                     <button
                       type="button"
@@ -423,6 +564,26 @@ export function EventsPage() {
                   <option value="COMPLETED">COMPLETED</option>
                 </select>
               </label>
+
+              <div className="view-toggle-group" role="group" aria-label="Events layout view">
+                <button
+                  type="button"
+                  className={`view-toggle-btn${eventsViewMode === "list" ? " active" : ""}`}
+                  aria-pressed={eventsViewMode === "list"}
+                  onClick={() => setEventsViewMode("list")}
+                >
+                  List
+                </button>
+                <button
+                  type="button"
+                  className={`view-toggle-btn${eventsViewMode === "calendar" ? " active" : ""}`}
+                  aria-pressed={eventsViewMode === "calendar"}
+                  onClick={() => setEventsViewMode("calendar")}
+                >
+                  Calendar
+                </button>
+              </div>
+
               {hasFilters && (
                 <button
                   type="button"
@@ -446,6 +607,11 @@ export function EventsPage() {
 
             {loading ? (
               <p className="empty-state">Loading events...</p>
+            ) : eventsViewMode === "calendar" ? (
+              <EventCalendarView
+                events={events}
+                onSelectEvent={(ev) => setDetailEventId(ev.id)}
+              />
             ) : events.length === 0 ? (
               <p className="empty-state">
                 {hasFilters
@@ -460,8 +626,10 @@ export function EventsPage() {
                   <EventCard
                     key={event.id}
                     event={event}
-                    currentUser={user}
+                    currentUser={displayUser}
                     registrationBusy={busyEventId === event.id}
+                    isBookmarked={bookmarkedIds.has(event.id)}
+                    bookmarkBusy={bookmarkBusyId === event.id}
                     onEdit={(ev) => {
                       setEditing(ev);
                       setFormError(null);
@@ -469,7 +637,9 @@ export function EventsPage() {
                     }}
                     onDelete={(ev) => void handleDelete(ev)}
                     onRegister={(ev) => void handleRegister(ev)}
+                    onJoinWaitlist={(ev) => void handleJoinWaitlist(ev)}
                     onCancelRegistration={(ev) => void handleCancelRegistration(ev)}
+                    onToggleBookmark={(ev) => void handleToggleBookmark(ev)}
                     onOpenAttendees={(ev) => setAttendeesEvent(ev)}
                     onOpenAiPromo={(ev) => setActiveAiPromoEvent(ev)}
                     onSelectDetails={(ev) => setDetailEventId(ev.id)}
@@ -478,21 +648,34 @@ export function EventsPage() {
               </section>
             )}
           </section>
-        ) : activeTab === "tickets" && user ? (
+        ) : activeTab === "tickets" && displayUser ? (
           <MyRegistrationsSection
-            currentUser={user}
+            currentUser={displayUser}
             refreshKey={ticketsRefreshKey}
+            bookmarkedEvents={bookmarkedEvents}
             onRegistrationCancelled={async () => {
               await loadEvents();
+              setNotificationsRefreshKey((prev) => prev + 1);
               showToast("Registration cancelled.");
             }}
+            onRemoveBookmark={(ev) => handleToggleBookmark(ev)}
+            onSelectEvent={(ev) => setDetailEventId(ev.id)}
             onBrowseEvents={() => setActiveTab("events")}
+          />
+        ) : activeTab === "analytics" ? (
+          <AnalyticsSection refreshKey={ticketsRefreshKey} />
+        ) : activeTab === "profile" && displayUser ? (
+          <ProfileAdminSection
+            currentUser={displayUser}
+            onProfileUpdated={(updated) => setProfileOverride(updated)}
+            onToast={showToast}
           />
         ) : (
           <ClubSection
-            currentUser={user}
+            currentUser={displayUser}
             onClubsChanged={loadClubs}
             onOpenAuth={openAuth}
+            onToast={showToast}
           />
         )}
       </main>
@@ -505,14 +688,19 @@ export function EventsPage() {
 
       <EventDetailModal
         event={selectedDetailEvent}
-        currentUser={user}
+        currentUser={displayUser}
         registrationBusy={selectedDetailEvent ? busyEventId === selectedDetailEvent.id : false}
+        isBookmarked={selectedDetailEvent ? bookmarkedIds.has(selectedDetailEvent.id) : false}
+        bookmarkBusy={selectedDetailEvent ? bookmarkBusyId === selectedDetailEvent.id : false}
         onClose={() => setDetailEventId(null)}
         onRegister={(ev) => void handleRegister(ev)}
+        onJoinWaitlist={(ev) => void handleJoinWaitlist(ev)}
         onCancelRegistration={(ev) => void handleCancelRegistration(ev)}
+        onToggleBookmark={(ev) => void handleToggleBookmark(ev)}
         onOpenAttendees={(ev) => setAttendeesEvent(ev)}
         onOpenAiPromo={(ev) => setActiveAiPromoEvent(ev)}
         onSignIn={() => openAuth("signin")}
+        onToast={showToast}
       />
 
       <AttendeesModal

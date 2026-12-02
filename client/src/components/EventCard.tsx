@@ -5,10 +5,14 @@ interface EventCardProps {
   event: ClubEvent;
   currentUser: AuthUser | null;
   registrationBusy?: boolean;
+  isBookmarked?: boolean;
+  bookmarkBusy?: boolean;
   onEdit: (event: ClubEvent) => void;
   onDelete: (event: ClubEvent) => void;
   onRegister?: (event: ClubEvent) => void;
+  onJoinWaitlist?: (event: ClubEvent) => void;
   onCancelRegistration?: (event: ClubEvent) => void;
+  onToggleBookmark?: (event: ClubEvent) => void;
   onOpenAttendees?: (event: ClubEvent) => void;
   onOpenAiPromo?: (event: ClubEvent) => void;
   onSelectDetails?: (event: ClubEvent) => void;
@@ -18,10 +22,14 @@ export function EventCard({
   event,
   currentUser,
   registrationBusy = false,
+  isBookmarked = false,
+  bookmarkBusy = false,
   onEdit,
   onDelete,
   onRegister,
+  onJoinWaitlist,
   onCancelRegistration,
+  onToggleBookmark,
   onOpenAttendees,
   onOpenAiPromo,
   onSelectDetails,
@@ -32,7 +40,9 @@ export function EventCard({
   });
 
   const isOwner = Boolean(
-    currentUser && event.organizerId && currentUser.id === event.organizerId,
+    currentUser &&
+      ((event.organizerId && currentUser.id === event.organizerId) ||
+        currentUser.role === "ADMIN"),
   );
 
   const registeredCount = event.registeredCount ?? event._count?.registrations ?? 0;
@@ -43,11 +53,23 @@ export function EventCard({
 
   const isRegistered = Boolean(event.isRegistered);
   const isCheckedIn = event.myRegistrationStatus === "CHECKED_IN";
+  const isWaitlisted = event.myRegistrationStatus === "WAITLIST";
   const showRegisterAction = Boolean(
     currentUser &&
       (isRegistered || event.status === "PUBLISHED" || event.status === "FULL") &&
-      (onRegister || onCancelRegistration),
+      (onRegister || onCancelRegistration || onJoinWaitlist),
   );
+
+  const regStatusKey = isCheckedIn
+    ? "checked_in"
+    : isWaitlisted
+      ? "waitlist"
+      : "registered";
+  const regStatusLabel = isCheckedIn
+    ? "Checked In"
+    : isWaitlisted
+      ? "Waitlisted"
+      : "Registered";
 
   return (
     <article className="panel event-card">
@@ -56,9 +78,28 @@ export function EventCard({
           <span className="club-badge">{event.clubName}</span>
           <span className="category-badge">{event.category}</span>
         </div>
-        <span className={`status-badge status-${event.status.toLowerCase()}`}>
-          {event.status}
-        </span>
+        <div className="card-top-right">
+          {currentUser && onToggleBookmark && (
+            <button
+              type="button"
+              className={`bookmark-btn${isBookmarked ? " is-bookmarked" : ""}`}
+              onClick={() => onToggleBookmark(event)}
+              disabled={bookmarkBusy}
+              aria-pressed={isBookmarked}
+              aria-label={
+                isBookmarked
+                  ? `Remove bookmark for ${event.title}`
+                  : `Bookmark ${event.title}`
+              }
+              title={isBookmarked ? "Saved" : "Save event"}
+            >
+              {isBookmarked ? "★" : "☆"}
+            </button>
+          )}
+          <span className={`status-badge status-${event.status.toLowerCase()}`}>
+            {event.status}
+          </span>
+        </div>
       </div>
 
       <h3 className="card-title">{event.title}</h3>
@@ -113,12 +154,8 @@ export function EventCard({
             <div className="registration-bar">
               {isRegistered ? (
                 <>
-                  <span
-                    className={`reg-status-badge reg-status-${
-                      isCheckedIn ? "checked_in" : "registered"
-                    }`}
-                  >
-                    {isCheckedIn ? "Checked In" : "Registered"}
+                  <span className={`reg-status-badge reg-status-${regStatusKey}`}>
+                    {regStatusLabel}
                   </span>
                   {!isCheckedIn && event.status !== "COMPLETED" && onCancelRegistration && (
                     <button
@@ -133,14 +170,27 @@ export function EventCard({
                   )}
                 </>
               ) : isFull ? (
-                <button
-                  type="button"
-                  className="btn secondary btn-sm btn-full-width"
-                  disabled
-                  aria-label={`${event.title} is full`}
-                >
-                  Event Full
-                </button>
+                <div className="full-waitlist-actions">
+                  <button
+                    type="button"
+                    className={`btn secondary btn-sm${onJoinWaitlist ? "" : " btn-full-width"}`}
+                    disabled
+                    aria-label={`${event.title} is full`}
+                  >
+                    Event Full
+                  </button>
+                  {onJoinWaitlist && (
+                    <button
+                      type="button"
+                      className="btn primary btn-sm"
+                      onClick={() => onJoinWaitlist(event)}
+                      disabled={registrationBusy}
+                      aria-label={`Join waitlist for ${event.title}`}
+                    >
+                      {registrationBusy ? "Joining..." : "Join Waitlist"}
+                    </button>
+                  )}
+                </div>
               ) : (
                 onRegister && (
                   <button

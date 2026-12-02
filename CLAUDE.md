@@ -3,13 +3,13 @@
 > Auto-read by Claude Code at the start of every session. Keep under 150 lines, concrete, and true to the current repo state.
 
 ## Project
-**ClubHub** (Nhom01) – university club and event management web app with authentication, club profiles, seat-capacity registrations, check-in/CSV export, organizer ownership guards, an AI promo/checklist assistant (Session 5), and a token-based responsive UI (Session 6). Full spec: `docs/PRD.md`. Problem statement: `docs/problem-statement.md`.
+**ClubHub** (Nhom01) – university club and event management web app (v2 / Gói A: 35+ features across 11 PostgreSQL models) with JWT auth & admin governance, club community (join requests, roles, announcements, follows), event CRUD/calendar/bookmarks/Q&A/feedback, atomic seat/waitlist registration with QR tickets & ±90 min conflict checks, organizer check-in/broadcast/CSV export, AI promo & feedback summaries, in-app notifications, campus analytics, and a token-based responsive UI. Full spec: `docs/PRD.md`.
 
 ## Tech stack
 - Monorepo: npm workspaces (`client`, `server`)
 - Frontend (`client/`): React 19 + Vite + TypeScript, plain CSS backed by design tokens (`client/src/styles/tokens.css`)
-- Backend (`server/`): Node.js + Express + TypeScript (`tsx` in dev)
-- Database: PostgreSQL 16 via `docker-compose.yml` + Prisma ORM (`server/prisma/schema.prisma`); SQLite fallback (`file:./test.db` + `schema.test.prisma`) for isolated local test runs
+- Backend (`server/`): Node.js + Express + TypeScript (`tsx` in dev), `pino` structured JSON logging
+- Database: PostgreSQL 16 via `docker-compose.yml` + Prisma ORM (**11-model schema** in `server/prisma/schema.prisma`: `User`, `Club`, `Event`, `EventRegistration`, `ClubMembership`, `ClubAnnouncement`, `ClubFollow`, `EventBookmark`, `EventComment`, `EventFeedback`, `Notification`); SQLite fallback (`schema.test.prisma` / `file:./test.db`) for isolated local test runs
 - Auth & Security: `bcryptjs` password hashing, `jsonwebtoken` (JWT Bearer tokens), `zod` request validation, `helmet` headers, `express-rate-limit` throttling
 - Testing, Lint & CI: Vitest + Supertest (`server/tests/`), Vitest + React Testing Library + jsdom (`client/tests/`), Playwright (`e2e/`), ESLint 9 flat config (`eslint.config.mjs`), GitHub Actions CI + Semgrep SAST + `npm audit` (`.github/workflows/ci.yml`)
 
@@ -29,35 +29,29 @@ npm run test:e2e          # Playwright E2E suite against live dev server
 npm run build             # typecheck + production build for server + client
 ```
 
-## API routes (Sessions 3–6)
-- `GET /api/health` – service health check
-- `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me` – JWT authentication & current user profile
-- `GET /api/me/registrations` – authenticated student's registered events
-- `GET /api/clubs`, `GET /api/clubs/:id`, `POST /api/clubs`, `PUT /api/clubs/:id`, `DELETE /api/clubs/:id` – club directory & owner-guarded management
-- `GET /api/events`, `GET /api/events/:id`, `POST /api/events`, `PUT /api/events/:id`, `DELETE /api/events/:id` – event CRUD & filtering (writes require auth; updates/deletes require organizer ownership)
-- `POST /api/events/:id/register`, `DELETE /api/events/:id/register` – student registration & cancellation with atomic capacity checks
-- `GET /api/events/:id/registrations`, `GET /api/events/:id/registrations/export`, `PATCH /api/events/:id/registrations/:regId/checkin`, `GET /api/events/:id/stats` – organizer attendee list, CSV export, check-in toggle, and attendance/fill-rate stats
-- `POST /api/events/:id/ai-promo`, `PUT /api/events/:id/ai-promo` – organizer AI promo & prep checklist generation and editable draft persistence
+## API routes (v1 + v2 Gói A)
+- `GET /health`, `GET /api/health` – live service + PostgreSQL DB health probe
+- `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me` – JWT authentication & current user
+- `GET /api/me/registrations`, `GET/PUT /api/me/profile`, `POST /api/me/change-password`, `POST /api/me/request-organizer` – tickets, profile, password & organizer upgrade
+- `/api/admin`: `GET /users`, `PATCH /users/:id/status`, `PATCH /users/:id/organizer-request` – admin account lock/unlock & organizer approval (`requireAdmin`)
+- `/api/clubs`: `GET /`, `GET /:id`, `POST /`, `PUT /:id`, `DELETE /:id`, plus `POST /:id/join`, `GET /:id/members`, `PATCH /:id/members/:membershipId`, `GET/POST /:id/announcements`, `DELETE /:id/announcements/:announcementId`, `POST/DELETE /:id/follow`
+- `/api/events`: `GET /`, `GET /:id`, `POST /`, `PUT /:id`, `DELETE /:id`, `POST/DELETE /:id/register` (atomic capacity, waitlist auto-promotion, ±90 min conflict guard), `POST /:id/checkin-qr`, `GET /:id/registrations`, `GET /:id/registrations/export`, `PATCH /:id/registrations/:regId/checkin`, `GET /:id/stats`, `POST/PUT /:id/ai-promo`
+- `/api/events/:id/{bookmark,comments,feedback,ai-feedback-summary,broadcast}` – `POST/DELETE /:id/bookmark`, `GET/POST /:id/comments`, `DELETE /:id/comments/:commentId`, `GET/POST /:id/feedback`, `POST /:id/ai-feedback-summary`, `POST /:id/broadcast`
+- `/api/bookmarks` (`GET /`), `/api/notifications` (`GET /`, `PATCH /read-all`, `PATCH /:id/read`), `/api/analytics` (`GET /overview`)
 
 ## Project structure
-- `docs/` – `problem-statement.md`, `PRD.md`, `automations.md`, `mvp-a11y-checklist.md`, `security-report.md`
+- `docs/` – `problem-statement.md`, `PRD.md`, `automations.md`, `mvp-a11y-checklist.md`, `security-report.md`, `runbook.md`, `final-report.md`
 - `logs/` – individual AI engineering logs (`minh.md`, `huy.md`, `hieu.md`, `nguyen.md`, `truong.md`)
 - `.claude/` & `.mcp.json` – slash commands (`/test-and-fix`, `/pr-ready`), read-only subagents (`code-reviewer`, `security-auditor`), Playwright MCP config
 - `.github/workflows/ci.yml` – GitHub Actions CI (`test` job with Postgres 16, `npm audit`, lint, typecheck, unit/API tests, build, Playwright E2E; `security` job running Semgrep)
-- `docker-compose.yml`, `eslint.config.mjs`, `playwright.config.ts` – local DB, linter, and E2E configuration
-- `server/prisma/` – `schema.prisma` (PostgreSQL), `schema.test.prisma` (SQLite fallback), migrations
-- `server/src/index.ts`, `server/src/app.ts` – server bootstrap, Express app, Helmet/CORS/JSON-limit middleware, route mounting, error handler
-- `server/src/middleware/` – JWT verification (`auth.ts`) and rate limiters (`rate-limit.ts`)
-- `server/src/routes/` – Express routers with `zod` validation (`auth.ts`, `clubs.ts`, `events.ts`, `me.ts`)
-- `server/src/services/` – business logic & Prisma calls (`auth-service.ts`, `clubs-service.ts`, `events-service.ts`, `registrations-service.ts`, `ai-promo-service.ts`); no Express `req`/`res` objects here
-- `server/src/lib/` – shared helpers (`prisma.ts`, `csv.ts`)
-- `server/tests/` – Vitest + Supertest API integration tests & `test-db.ts` reset helper
-- `client/src/api/` – `http.ts` (centralized `fetch` + Bearer token) and typed resource clients (`auth-api.ts`, `clubs-api.ts`, `events-api.ts`, `registrations-api.ts`, `ai-promo-api.ts`)
-- `client/src/styles/tokens.css` & `client/src/styles.css` – mini design system tokens (colours, typography, spacing) and component stylesheets
-- `client/src/components/generated/` – AI app-generator UI components integrated with real `client/src/api/` calls (no mock data)
-- `client/src/pages/`, `client/src/components/`, `client/src/types/` – React views, reusable components, shared types
-- `client/tests/` – Vitest + React Testing Library setup (`setup.ts`) and component tests
-- `e2e/` – Playwright end-to-end specs
+- `server/prisma/` – `schema.prisma` (11-model PostgreSQL), `schema.test.prisma` (SQLite fallback), migrations, `seed.ts`
+- `server/src/index.ts`, `server/src/app.ts` – bootstrap, Express app, Helmet/CORS/JSON-limit/Pino middleware, route mounting, error handler
+- `server/src/middleware/` – JWT & role guards (`auth.ts`: `requireAuth`, `optionalAuth`, `requireOrganizer`, `requireAdmin`) and rate limiters (`rate-limit.ts`)
+- `server/src/routes/` – `auth.ts`, `me.ts`, `admin.ts`, `clubs.ts`, `events.ts`, `engagement.ts`, `bookmarks.ts`, `notifications.ts`, `analytics.ts`
+- `server/src/services/` – pure Prisma/business services (`auth-service.ts`, `profile-admin-service.ts`, `clubs-service.ts`, `club-community-service.ts`, `events-service.ts`, `registrations-service.ts`, `engagement-service.ts`, `notifications-service.ts`, `analytics-service.ts`, `ai-promo-service.ts`)
+- `server/src/lib/` – shared helpers (`prisma.ts`, `jwt.ts`, `logger.ts`, `csv.ts`)
+- `server/tests/` & `client/tests/` & `e2e/` – Vitest/Supertest API tests, Vitest/RTL component tests, Playwright E2E specs
+- `client/src/` – `api/` (`http.ts` + typed resource clients), `styles/tokens.css`, `components/` (incl. `generated/`), `pages/`, `context/`, `types/`
 
 ## Conventions & design rules
 - TypeScript `strict: true`; avoid `any` unless justified in a comment.
@@ -85,6 +79,6 @@ npm run build             # typecheck + production build for server + client
 ## Security rules (Session 7)
 - **Ownership on event & linked club:** Enforce server-side ownership checks on both the target resource (`event.organizerId === req.user.id`, `club.ownerId === req.user.id`) **and** any linked `clubId` when creating/updating events; return `403` for non-owners.
 - **Validation & parameterized queries only:** Validate every request body and query with `zod` (bounded string lengths, numeric ranges, enums) and query the database exclusively via parameterized Prisma ORM calls—never construct raw SQL strings or use `$queryRawUnsafe`.
-- **HTTP hardening & rate limits:** Keep `helmet()` security headers, strict CORS origin allowlist (`CORS_ORIGIN`), `express.json({ limit: "100kb" })`, and `express-rate-limit` throttling on auth (`/api/auth/login`, `/api/auth/register`) and LLM (`/api/events/:id/ai-promo`) routes.
+- **HTTP hardening & rate limits:** Keep `helmet()` security headers, strict CORS origin allowlist (`CORS_ORIGIN`), `express.json({ limit: "100kb" })`, `requireAdmin` on `/api/admin/*`, and `express-rate-limit` throttling on auth (`/api/auth/login`, `/api/auth/register`) and LLM (`/api/events/:id/ai-promo`, `/api/events/:id/ai-feedback-summary`) routes.
 - **Zero secrets or stack traces in responses/logs:** Never expose stack traces, raw Prisma/upstream errors, API keys, or `passwordHash` in responses or logs; use explicit `select` projections, require `JWT_SECRET` in production, hash passwords with `bcryptjs` (`>= 10` rounds), and keep `.env`, `server/.env`, and `*.db` in `.gitignore`.
 - **Untrusted text in LLM prompts & exports:** Treat all external/user text inside LLM prompts as untrusted data wrapped in `<event_data>...</event_data>` after stripping control/zero-width characters and delimiter tags; neutralize CSV formula prefixes (`=`, `+`, `-`, `@`, `\t`, `\r`) in exports and never render untrusted HTML via `dangerouslySetInnerHTML`.

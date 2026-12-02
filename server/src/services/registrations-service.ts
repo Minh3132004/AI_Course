@@ -2,12 +2,14 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "../lib/prisma.js";
 
 export type ActiveRegistrationStatus = "REGISTERED" | "CHECKED_IN";
-export type RegistrationStatus = ActiveRegistrationStatus | "CANCELLED";
+export type RegistrationStatus = ActiveRegistrationStatus | "WAITLIST" | "CANCELLED";
 
 const ACTIVE_REGISTRATION_STATUSES: ActiveRegistrationStatus[] = [
   "REGISTERED",
   "CHECKED_IN",
 ];
+
+const SCHEDULE_CONFLICT_WINDOW_MS = 90 * 60 * 1000;
 
 const USER_PUBLIC_SELECT = {
   id: true,
@@ -65,6 +67,10 @@ export type RegisterEventResult = RegistrationWithUser & {
   eventStatus: string;
 };
 
+export interface RegisterForEventOptions {
+  joinWaitlist?: boolean;
+}
+
 export interface CancelRegistrationResult {
   id: string;
   eventId: string;
@@ -83,6 +89,7 @@ export interface UserRegistrationWithEvent {
   eventId: string;
   userId: string;
   status: ActiveRegistrationStatus;
+  ticketCode: string;
   createdAt: Date;
   event: UserRegistrationEventPayload & {
     registeredCount: number;
@@ -112,6 +119,7 @@ function isUniqueConstraintError(err: unknown): boolean {
 export async function registerForEvent(
   eventId: string,
   userId: string,
+  options?: RegisterForEventOptions,
 ): Promise<RegisterEventResult> {
   try {
     return await prisma.$transaction(async (tx) => {
@@ -141,8 +149,54 @@ export async function registerForEvent(
         },
       });
 
-      if (event.status === "FULL" || activeCount >= event.capacity) {
+      const isFull = event.status === "FULL" || activeCount >= event.capacity;
+
+      if (isFull) {
+        if (options?.joinWaitlist === true) {
+          const waitlistReg = existing
+            ? await tx.eventRegistration.update({
+                where: { id: existing.id },
+                data: { status: "WAITLIST", createdAt: new Date() },
+                include: REGISTRATION_INCLUDE,
+              })
+            : await tx.eventRegistration.create({
+                data: {
+                  eventId,
+                  userId,
+                  status: "WAITLIST",
+                },
+                include: REGISTRATION_INCLUDE,
+              });
+
+          return {
+            ...waitlistReg,
+            registeredCount: activeCount,
+            eventStatus: event.status,
+          };
+        }
+
         throw new ServiceError(409, "Event is full");
+      }
+
+      const windowStart = new Date(event.startsAt.getTime() - SCHEDULE_CONFLICT_WINDOW_MS);
+      const windowEnd = new Date(event.startsAt.getTime() + SCHEDULE_CONFLICT_WINDOW_MS);
+      const conflict = await tx.eventRegistration.findFirst({
+        where: {
+          userId,
+          eventId: { not: eventId },
+          status: { in: ACTIVE_REGISTRATION_STATUSES },
+          event: {
+            startsAt: {
+              gte: windowStart,
+              lte: windowEnd,
+            },
+          },
+        },
+        select: { id: true },
+      });
+
+      if (conflict) {
+        throw new ServiceError(409, "Schedule conflict with another registered event");
       }
 
       const registration = existing
@@ -207,10 +261,49 @@ export async function cancelRegistration(
       throw new ServiceError(404, "Registration not found");
     }
 
+    const wasActive =
+      existing.status === "REGISTERED" || existing.status === "CHECKED_IN";
+
     const updated = await tx.eventRegistration.update({
       where: { id: existing.id },
       data: { status: "CANCELLED" },
     });
+
+    if (wasActive) {
+      const countAfterCancel = await tx.eventRegistration.count({
+        where: {
+          eventId,
+          status: { in: ACTIVE_REGISTRATION_STATUSES },
+        },
+      });
+
+      if (countAfterCancel < event.capacity) {
+        const nextWaitlisted = await tx.eventRegistration.findFirst({
+          where: {
+            eventId,
+            status: "WAITLIST",
+          },
+          orderBy: { createdAt: "asc" },
+        });
+
+        if (nextWaitlisted) {
+          await tx.eventRegistration.update({
+            where: { id: nextWaitlisted.id },
+            data: { status: "REGISTERED" },
+          });
+
+          await tx.notification.create({
+            data: {
+              userId: nextWaitlisted.userId,
+              type: "WAITLIST_PROMOTED",
+              title: "Seat Available!",
+              message: `You were promoted from the waitlist for ${event.title}`,
+              link: `/events/${event.id}`,
+            },
+          });
+        }
+      }
+    }
 
     const activeCount = await tx.eventRegistration.count({
       where: {
@@ -236,6 +329,43 @@ export async function cancelRegistration(
       registeredCount: activeCount,
       eventStatus: nextEventStatus,
     };
+  });
+}
+
+export async function checkInByTicketCode(
+  eventId: string,
+  ticketCode: string,
+  organizerId: string,
+): Promise<RegistrationWithUser> {
+  const event = await prisma.event.findUnique({
+    where: { id: eventId },
+    select: { id: true, organizerId: true },
+  });
+
+  if (!event) {
+    throw new ServiceError(404, "Event not found");
+  }
+
+  if (event.organizerId !== organizerId) {
+    throw new ServiceError(403, "Only the event organizer can check in attendees");
+  }
+
+  const existing = await prisma.eventRegistration.findUnique({
+    where: { ticketCode: ticketCode.trim() },
+  });
+
+  if (!existing || existing.eventId !== eventId) {
+    throw new ServiceError(404, "Ticket not found for this event");
+  }
+
+  if (existing.status === "CANCELLED" || existing.status === "WAITLIST") {
+    throw new ServiceError(400, "Registration is not eligible for check-in");
+  }
+
+  return prisma.eventRegistration.update({
+    where: { id: existing.id },
+    data: { status: "CHECKED_IN" },
+    include: REGISTRATION_INCLUDE,
   });
 }
 
@@ -326,6 +456,7 @@ export async function listUserRegistrations(
       eventId: reg.eventId,
       userId: reg.userId,
       status,
+      ticketCode: reg.ticketCode,
       createdAt: reg.createdAt,
       event: {
         ...reg.event,

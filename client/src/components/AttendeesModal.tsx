@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type SyntheticEvent } from "react";
 import {
+  checkInByQrCode,
   downloadAttendeesCsv,
   fetchEventRegistrations,
   toggleAttendeeCheckIn,
@@ -32,12 +33,18 @@ export function AttendeesModal({
   const [togglingId, setTogglingId] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
 
+  const [qrCodeInput, setQrCodeInput] = useState("");
+  const [qrBusy, setQrBusy] = useState(false);
+  const [qrSuccess, setQrSuccess] = useState<string | null>(null);
+
   const eventId = event?.id ?? null;
 
   useEffect(() => {
     if (!eventId) {
       setAttendees([]);
       setError(null);
+      setQrCodeInput("");
+      setQrSuccess(null);
       setLoading(false);
       return;
     }
@@ -45,6 +52,7 @@ export function AttendeesModal({
     let cancelled = false;
     setLoading(true);
     setError(null);
+    setQrSuccess(null);
 
     fetchEventRegistrations(eventId)
       .then((list) => {
@@ -83,6 +91,37 @@ export function AttendeesModal({
 
   const checkedInCount = attendees.filter((item) => item.status === "CHECKED_IN").length;
 
+  async function handleQrCheckIn(e: SyntheticEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!event) return;
+    const code = qrCodeInput.trim();
+    if (!code) {
+      setError("Enter a student's QR ticket code to check them in.");
+      return;
+    }
+
+    setQrBusy(true);
+    setError(null);
+    setQrSuccess(null);
+    try {
+      const updated = await checkInByQrCode(event.id, code);
+      setAttendees((prev) => {
+        const exists = prev.some((row) => row.id === updated.id);
+        if (exists) {
+          return prev.map((row) => (row.id === updated.id ? { ...row, ...updated } : row));
+        }
+        return [updated, ...prev];
+      });
+      setQrCodeInput("");
+      setQrSuccess(`Checked in ${updated.user?.name ?? code} via QR ticket.`);
+      onRegistrationsChanged?.();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "QR ticket check-in failed");
+    } finally {
+      setQrBusy(false);
+    }
+  }
+
   async function handleToggleCheckIn(item: EventRegistrationItem) {
     if (!event) return;
     const nextStatus: RegistrationStatus =
@@ -90,6 +129,7 @@ export function AttendeesModal({
 
     setTogglingId(item.id);
     setError(null);
+    setQrSuccess(null);
     try {
       const updated = await toggleAttendeeCheckIn(event.id, item.id, nextStatus);
       setAttendees((prev) =>
@@ -148,6 +188,27 @@ export function AttendeesModal({
           </button>
         </div>
 
+        <form className="qr-checkin-bar" onSubmit={handleQrCheckIn} noValidate>
+          <label className="field qr-checkin-field">
+            <span>Quick QR Ticket Check-in</span>
+            <input
+              value={qrCodeInput}
+              onChange={(e) => setQrCodeInput(e.target.value)}
+              placeholder="Scan or paste ticket code..."
+              disabled={qrBusy}
+            />
+          </label>
+          <button type="submit" className="btn primary btn-sm" disabled={qrBusy}>
+            {qrBusy ? "Checking in..." : "Check In QR"}
+          </button>
+        </form>
+
+        {qrSuccess && (
+          <p className="success-banner" role="status">
+            {qrSuccess}
+          </p>
+        )}
+
         <div className="attendees-summary">
           <div className="attendees-stats" aria-live="polite">
             <span className="attendees-stat-pill">
@@ -195,11 +256,18 @@ export function AttendeesModal({
               <tbody>
                 {attendees.map((item) => {
                   const isCheckedIn = item.status === "CHECKED_IN";
+                  const isWaitlisted = item.status === "WAITLIST";
                   const isBusy = togglingId === item.id;
                   const registeredAt = new Date(item.createdAt).toLocaleString(undefined, {
                     dateStyle: "short",
                     timeStyle: "short",
                   });
+
+                  const statusLabel = isCheckedIn
+                    ? "Checked In"
+                    : isWaitlisted
+                      ? "Waitlisted"
+                      : "Registered";
 
                   return (
                     <tr key={item.id}>
@@ -207,6 +275,9 @@ export function AttendeesModal({
                         <div className="attendee-identity">
                           <span className="attendee-name">{item.user.name}</span>
                           <span className="attendee-email">{item.user.email}</span>
+                          {item.ticketCode && (
+                            <code className="attendee-ticket-code">{item.ticketCode}</code>
+                          )}
                         </div>
                       </td>
                       <td className="attendee-time">{registeredAt}</td>
@@ -214,7 +285,7 @@ export function AttendeesModal({
                         <span
                           className={`reg-status-badge reg-status-${item.status.toLowerCase()}`}
                         >
-                          {isCheckedIn ? "Checked In" : "Registered"}
+                          {statusLabel}
                         </span>
                       </td>
                       <td className="attendee-action-col">
@@ -229,11 +300,7 @@ export function AttendeesModal({
                               : `Check in ${item.user.name}`
                           }
                         >
-                          {isBusy
-                            ? "Saving..."
-                            : isCheckedIn
-                              ? "Undo"
-                              : "Check in"}
+                          {isBusy ? "Saving..." : isCheckedIn ? "Undo" : "Check in"}
                         </button>
                       </td>
                     </tr>

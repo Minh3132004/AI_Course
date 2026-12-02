@@ -1,17 +1,18 @@
-# PRD – ClubHub (v1)
+# PRD – ClubHub (v1 -> v2 Gói A)
 
 > Product Requirements Document written for **humans and coding agents**. Keep it short, specific and testable.
 > Commit it as `docs/PRD.md` and update it whenever scope changes.
 
 ## 1. Goal
-**ClubHub** is a university club and event management web app that gives student clubs one place to publish events, track seat capacity and registrations, enforce organizer permissions, and generate AI-assisted event announcements and prep checklists.
+**ClubHub** is a university club and event management web app that gives student clubs one place to publish events, track seat capacity, waitlists, and QR registrations, enforce organizer and admin permissions, engage students via club communities, calendar views, bookmarks, Q&A, feedback, notifications, and campus analytics, and generate AI-assisted event promos, prep checklists, and feedback summaries.
 
 ## 2. Users & roles
 | Role | Description | What they can do |
 |------|-------------|------------------|
-| Guest | Not signed in | View public published events and filter by club/category |
-| Member (Student) | Signed in | Register for or cancel registration on published events, view their upcoming events |
-| Organizer (Club Lead) | Signed in with organizer role | Create, edit, publish/close, and delete their own club events; view & check in attendees; generate AI promo & prep checklist |
+| Guest | Not signed in | View public published events, calendar, clubs, public Q&A/feedback, and campus analytics overview; filter by club/category |
+| Member (Student) | Signed in (`MEMBER`) | Register/waitlist/cancel events (with QR ticket & ±90 min conflict guard), manage profile & password, request organizer role, join/follow clubs, bookmark events, post Q&A comments & 1–5★ feedback, read in-app notifications |
+| Organizer (Club Lead) | Signed in (`ORGANIZER`) | Create, edit, publish/close, and delete their own clubs & events; approve club join requests & assign club roles; post club announcements; check in attendees manually or via QR `ticketCode`; broadcast announcements to attendees; export CSV; generate AI promo/checklist & AI feedback summary |
+| Admin (Campus Admin) | Signed in (`ADMIN`) | Inspect all user accounts, lock/unlock user status (`isActive`), and approve/reject student organizer upgrade requests |
 
 ## 3. User stories & acceptance criteria
 Priority scale: **M**ust / **S**hould / **C**ould / **W**on't (this course).
@@ -62,19 +63,40 @@ Acceptance criteria (Given / When / Then):
 ### US-08 (Won't – this course)
 Online ticket payments, automated Facebook/Zalo posting bots, university FeID SSO, live video streaming, and native mobile apps.
 
-## 4. Data model (first version)
+## 3.5 v2 Expansion (Gói A – 5-Member Feature Matrix)
+
+Building on the v1.0 core (`US-01`–`US-07`, ~15 features), **Gói A (v2 Platform Expansion)** adds **~20 new features** (35+ total capabilities) split evenly across all 5 Nhom01 members:
+
+| # | Owner | Domain | Implemented Features & Contracts |
+|---|-------|--------|----------------------------------|
+| 1 | **Vũ Bình Minh** (`DE180352`) | Profile & Admin Governance | **Profile Management** (`GET/PUT /api/me/profile` for `name`, `studentId`, `major`, `bio`); **Change Password** (`POST /api/me/change-password` verifying current `bcrypt` hash); **Request Organizer Upgrade** (`POST /api/me/request-organizer` -> `PENDING`); **Admin User Lock/Unlock** (`GET /api/admin/users`, `PATCH /api/admin/users/:id/status` preventing self-lock); **Admin Organizer Approval** (`PATCH /api/admin/users/:id/organizer-request` `APPROVED \| REJECTED` promoting `role` to `ORGANIZER`). |
+| 2 | **Lê Trần Nhật Huy** (`DE180335`) | Club Community | **Club Join Requests** (`ClubMembership`, `POST /api/clubs/:id/join` with optional note, `GET /api/clubs/:id/members`); **Owner Approval & Role Assignment** (`PATCH /api/clubs/:id/members/:membershipId` with `APPROVED \| REJECTED` and `MEMBER \| CORE_TEAM \| PRESIDENT`); **Club Announcements** (`ClubAnnouncement`, `GET/POST/DELETE /api/clubs/:id/announcements` with `pinned` support); **Follow/Unfollow Club** (`ClubFollow`, `POST/DELETE /api/clubs/:id/follow` with follower counts). |
+| 3 | **Phan Trung Hiếu** (`DE180347`) | Event Discovery & Engagement | **Calendar Month View** (`EventCalendarView` plotting campus events by date with quick inspection); **Event Bookmarks** (`EventBookmark`, `GET /api/bookmarks`, `POST/DELETE /api/events/:id/bookmark`); **Event Q&A Comments** (`EventComment`, `GET/POST /api/events/:id/comments`, `DELETE /api/events/:id/comments/:commentId` with author/organizer guard); **1–5★ Event Feedback** (`EventFeedback`, `GET/POST /api/events/:id/feedback` upserting one rating + comment per student with average score). |
+| 4 | **Ngụy Như Phan Nguyên** (`DE180402`) | Smart Ticketing & Attendance | **Waitlist Auto-Promotion** (`POST /api/events/:id/register` with `joinWaitlist: true` -> `WAITLISTED`, automatic FIFO promotion to `REGISTERED` inside `prisma.$transaction` when a seat cancels); **QR Ticket Code** (unique `EventRegistration.ticketCode` rendered via `QrTicketBadge`); **Organizer QR Check-in** (`POST /api/events/:id/checkin-qr` verifying organizer ownership and marking attendee `CHECKED_IN`); **±90 min Schedule Conflict Prevention** (rejects overlapping active registrations with HTTP `409`). |
+| 5 | **Nguyễn Xuân Trường** (`DE190310`) | Insights, AI & Communications | **AI Feedback Summary** (`POST /api/events/:id/ai-feedback-summary`, rate-limited organizer summary of attendee ratings/comments with `local-template` fallback); **In-App Notifications** (`Notification`, `GET /api/notifications`, `PATCH /api/notifications/read-all`, `PATCH /api/notifications/:id/read`, `NotificationsBell` unread badge); **Organizer Event Broadcast** (`POST /api/events/:id/broadcast` notifying all active attendees); **Campus Analytics Dashboard** (`GET /api/analytics/overview`, `AnalyticsSection` showing totals, fill rates, top clubs, and category breakdowns). |
+
+## 4. Data model (11 Prisma models – PostgreSQL)
 | Entity | Key fields | Relations |
 |--------|-----------|-----------|
-| `User` *(S3)* | `id`, `email` (unique), `passwordHash`, `name`, `role` (`MEMBER \| ORGANIZER`), `createdAt` | `1–n Club`, `1–n Event`, `1–n EventRegistration` |
-| `Club` *(S3)* | `id`, `name` (unique), `code`, `description`, `ownerId`, `createdAt` | `n–1 User`, `1–n Event` |
-| `Event` *(M1)* | `id`, `clubName`, `title`, `category` (`WORKSHOP \| TALKSHOW \| COMPETITION \| SOCIAL`), `location`, `startsAt`, `capacity`, `status` (`DRAFT \| PUBLISHED \| CLOSED \| COMPLETED`), `description`, `aiPromoJson?`, `clubId?`, `organizerId?`, `createdAt`, `updatedAt` | `n–1 Club`, `n–1 User`, `1–n EventRegistration` |
-| `EventRegistration` *(S3)* | `id`, `eventId`, `userId`, `status` (`REGISTERED \| CHECKED_IN \| CANCELLED`), `createdAt` | `n–1 Event`, `n–1 User` (unique `eventId + userId`) |
+| `User` | `id`, `email` (unique), `passwordHash`, `name`, `role` (`MEMBER \| ORGANIZER \| ADMIN`), `studentId?`, `major?`, `bio`, `isActive`, `organizerRequestStatus` (`NONE \| PENDING \| APPROVED \| REJECTED`), `createdAt` | `1–n Club`, `Event`, `EventRegistration`, `ClubMembership`, `ClubAnnouncement`, `ClubFollow`, `EventBookmark`, `EventComment`, `EventFeedback`, `Notification` |
+| `Club` | `id`, `name` (unique), `code` (unique), `category`, `description`, `ownerId`, `createdAt`, `updatedAt` | `n–1 User` (owner), `1–n Event`, `ClubMembership`, `ClubAnnouncement`, `ClubFollow` |
+| `Event` | `id`, `clubName`, `clubId?`, `organizerId?`, `title`, `category` (`WORKSHOP \| TALKSHOW \| COMPETITION \| SOCIAL`), `location`, `startsAt`, `capacity`, `status` (`DRAFT \| PUBLISHED \| FULL \| CLOSED \| COMPLETED`), `description`, `aiPromoJson?`, `createdAt`, `updatedAt` | `n–1 Club`, `n–1 User` (organizer), `1–n EventRegistration`, `EventBookmark`, `EventComment`, `EventFeedback` |
+| `EventRegistration` | `id`, `eventId`, `userId`, `status` (`REGISTERED \| WAITLISTED \| CHECKED_IN \| CANCELLED`), `ticketCode` (unique), `createdAt` | `n–1 Event`, `n–1 User` (unique `eventId + userId`) |
+| `ClubMembership` *(v2)* | `id`, `clubId`, `userId`, `role` (`MEMBER \| CORE_TEAM \| PRESIDENT`), `status` (`PENDING \| APPROVED \| REJECTED`), `note`, `createdAt` | `n–1 Club`, `n–1 User` (unique `clubId + userId`) |
+| `ClubAnnouncement` *(v2)* | `id`, `clubId`, `authorId`, `title`, `content`, `pinned`, `createdAt` | `n–1 Club`, `n–1 User` (author) |
+| `ClubFollow` *(v2)* | `id`, `clubId`, `userId`, `createdAt` | `n–1 Club`, `n–1 User` (unique `clubId + userId`) |
+| `EventBookmark` *(v2)* | `id`, `eventId`, `userId`, `createdAt` | `n–1 Event`, `n–1 User` (unique `eventId + userId`) |
+| `EventComment` *(v2)* | `id`, `eventId`, `userId`, `content`, `createdAt` | `n–1 Event`, `n–1 User` |
+| `EventFeedback` *(v2)* | `id`, `eventId`, `userId`, `rating` (`1..5`), `comment`, `createdAt` | `n–1 Event`, `n–1 User` (unique `eventId + userId`) |
+| `Notification` *(v2)* | `id`, `userId`, `type`, `title`, `message`, `link?`, `read`, `createdAt` | `n–1 User` |
 
 ## 5. Main screens / flow
-1. **Events Dashboard (`/`)**: Summary stats, filter bar (club name, category, status), Create/Edit Event form, responsive grid of event cards with capacity, status badges, Edit & Delete actions. *(Implemented in M1)*
-2. **Sign Up / Sign In (`/auth`)**: Student/Organizer login and registration with inline validation. *(S3)*
-3. **Event Detail & Attendees (`/events/:id`)**: Full event brief, Register/Cancel button, attendee roster + check-in, and AI Promo & Checklist panel. *(S3–S5)*
-4. **Clubs Directory (`/clubs`)**: List of student clubs and their linked events. *(S6)*
+1. **Events Dashboard & Calendar (`/`):** Summary hero stats, filter bar (club name, category, status), Grid / Calendar Month View toggle (`EventCalendarView`), Bookmark button, Create/Edit Event form, and `EventDetailModal` (full brief, Register/Waitlist/Cancel with ±90 min conflict check, Q&A comments, 1–5★ feedback, AI feedback summary, and organizer broadcast).
+2. **Sign Up / Sign In Modal:** Student/Organizer authentication with inline validation and account-lock (`isActive`) enforcement.
+3. **My Tickets & Bookmarks:** Student's registered & waitlisted events with QR ticket badges (`QrTicketBadge`) alongside saved bookmarked events.
+4. **Clubs Directory & Community:** Public/authenticated club directory with owner CRUD, Follow/Unfollow toggle, Join Request submission, owner member approval + role assignment, and pinned club announcements.
+5. **Organizer Controls (`AttendeesModal` & `AiPromoModal`):** Live fill-rate stats, manual & QR `ticketCode` check-in, CSV export, and AI Promo & Checklist generation/persistence.
+6. **Profile, Admin Governance, Notifications & Analytics:** `ProfileAdminSection` (profile editor, password change, organizer request, Admin user lock/unlock & organizer approval), `NotificationsBell` (unread badge & mark-read drawer), and `AnalyticsSection` (campus-wide overview).
 
 ## 6. Non-functional requirements (measurable)
 - `GET /api/events` with 50 rows responds in `< 500 ms` on localhost; Events page renders in `< 1 s`.

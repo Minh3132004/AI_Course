@@ -7,10 +7,15 @@ import {
   createAiPromoLimiter,
   createAuthLimiter,
 } from "./middleware/rate-limit.js";
+import { adminRouter } from "./routes/admin.js";
+import { analyticsRouter } from "./routes/analytics.js";
 import { authRouter, createAuthRouter } from "./routes/auth.js";
+import { bookmarksRouter } from "./routes/bookmarks.js";
 import { clubsRouter } from "./routes/clubs.js";
+import { createEngagementRouter, engagementRouter } from "./routes/engagement.js";
 import { createEventsRouter, eventsRouter } from "./routes/events.js";
 import { meRouter } from "./routes/me.js";
+import { notificationsRouter } from "./routes/notifications.js";
 
 const DEFAULT_CORS_ORIGINS = ["http://localhost:5173", "http://127.0.0.1:5173"];
 
@@ -94,10 +99,19 @@ export function createApp(options?: CreateAppOptions) {
     options?.aiRateLimitMax !== undefined
       ? createEventsRouter(createAiPromoLimiter(options.aiRateLimitMax))
       : eventsRouter;
+  const mountedEngagementRouter =
+    options?.aiRateLimitMax !== undefined
+      ? createEngagementRouter(createAiPromoLimiter(options.aiRateLimitMax))
+      : engagementRouter;
 
   app.use("/api/auth", mountedAuthRouter);
+  app.use("/api/admin", adminRouter);
   app.use("/api/clubs", clubsRouter);
   app.use("/api/events", mountedEventsRouter);
+  app.use("/api/events", mountedEngagementRouter);
+  app.use("/api/bookmarks", bookmarksRouter);
+  app.use("/api/notifications", notificationsRouter);
+  app.use("/api/analytics", analyticsRouter);
   app.use("/api/me", meRouter);
 
   app.use((_req, res) => {
