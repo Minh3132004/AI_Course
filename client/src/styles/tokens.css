@@ -1,72 +1,95 @@
 :root {
-  /* Brand & Accent */
-  --color-primary: #1d4ed8;
-  --color-primary-hover: #1e40af;
-  --color-primary-soft: #eff6ff;
-  --color-primary-border: #bfdbfe;
-  --color-accent: #5b21b6;
-  --color-accent-soft: #f5f3ff;
-  --color-accent-surface: #ede9fe;
-  --color-accent-border: #ddd6fe;
-  --color-accent-border-hover: #c4b5fd;
+  color-scheme: light;
 
-  /* Neutral Grey Scale */
-  --color-bg: #f6f7fb;
+  /* Editorial Brand & Single Purposeful Accent (Terracotta / Vermilion) */
+  --color-primary: #c9410b;
+  --color-primary-hover: #a83407;
+  --color-primary-soft: #fff2eb;
+  --color-primary-border: #f3c6b2;
+
+  /* Warm Ink-Toned Secondary Accent (Editorial Rust / Clay) */
+  --color-accent: #8f2d08;
+  --color-accent-soft: #fdf4ef;
+  --color-accent-surface: #fae5da;
+  --color-accent-border: #efc2ac;
+  --color-accent-border-hover: #dfa184;
+
+  /* Warm Alabaster Canvas & Stone Neutrals */
+  --color-bg: #f7f5f0;
   --color-surface: #ffffff;
-  --color-surface-subtle: #f8fafc;
-  --color-surface-hover: #f1f5f9;
-  --color-border: #dde2ec;
-  --color-border-strong: #cbd5e1;
-  --color-text: #1b2230;
-  --color-muted: #4b5563;
+  --color-surface-subtle: #f0ede6;
+  --color-surface-hover: #e8e3d9;
+  --color-border: #e4dfd5;
+  --color-border-strong: #cfc8bb;
+  --color-text: #161513;
+  --color-muted: #5c574f;
   --color-on-primary: #ffffff;
 
-  /* High-Contrast Status & Danger Tokens (WCAG AA >= 4.5:1) */
-  --color-danger: #b91c1c;
-  --color-danger-hover: #991b1b;
-  --color-danger-bg: #fef2f2;
-  --color-danger-bg-strong: #fee2e2;
-  --color-danger-border: #fecaca;
-  --color-danger-border-hover: #fca5a5;
-  --color-danger-text: #991b1b;
+  /* High-Contrast Semantic & Status Tokens (WCAG AA >= 4.5:1) */
+  --color-danger: #b42318;
+  --color-danger-hover: #912018;
+  --color-danger-bg: #fef3f2;
+  --color-danger-bg-strong: #fee4e2;
+  --color-danger-border: #fecdca;
+  --color-danger-border-hover: #fda29b;
+  --color-danger-text: #912018;
 
-  --color-success-bg: #ecfdf5;
-  --color-success-bg-strong: #dcfce7;
-  --color-success-border: #bbf7d0;
-  --color-success-text: #065f46;
-  --color-success-solid: #047857;
+  --color-success-bg: #edf7f1;
+  --color-success-bg-strong: #d9f0e2;
+  --color-success-border: #b4dfc5;
+  --color-success-text: #14532d;
+  --color-success-solid: #15803d;
 
-  --color-warning-bg: #fffbeb;
-  --color-warning-bg-strong: #fef3c7;
-  --color-warning-border: #fde68a;
-  --color-warning-border-strong: #fcd34d;
-  --color-warning-text: #92400e;
-  --color-warning-solid: #b45309;
+  --color-warning-bg: #fdf7ea;
+  --color-warning-bg-strong: #faeccb;
+  --color-warning-border: #f3d796;
+  --color-warning-border-strong: #e4ba59;
+  --color-warning-text: #7c4a03;
+  --color-warning-solid: #a15c07;
 
-  --color-info-bg: #eff6ff;
-  --color-info-bg-strong: #dbeafe;
-  --color-info-border: #bfdbfe;
-  --color-info-text: #1e40af;
+  --color-info-bg: #f3f0e9;
+  --color-info-bg-strong: #e8e3d8;
+  --color-info-border: #d8d1c4;
+  --color-info-text: #38342e;
 
-  --color-member-bg: #e0f2fe;
-  --color-member-text: #075985;
+  --color-member-bg: #efeae0;
+  --color-member-text: #3b362f;
 
-  --color-neutral-bg: #f1f5f9;
-  --color-neutral-text: #334155;
-  --color-completed-bg: #e2e8f0;
-  --color-completed-text: #1e293b;
+  --color-neutral-bg: #f0ede6;
+  --color-neutral-text: #3d3934;
+  --color-completed-bg: #e4dfd5;
+  --color-completed-text: #2b2824;
 
-  /* Overlay & Elevation */
-  --color-backdrop: rgba(15, 23, 42, 0.56);
-  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.08);
-  --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.12);
-  --shadow-lg: 0 20px 45px rgba(15, 23, 42, 0.22);
+  /* Photography Overlays, Glass Pills & Toast Surfaces */
+  --color-nav-bg: rgba(255, 255, 255, 0.9);
+  --color-backdrop: rgba(22, 21, 19, 0.62);
+  --color-scrim-strong: rgba(22, 21, 19, 0.86);
+  --color-scrim-mid: rgba(22, 21, 19, 0.34);
+  --color-scrim-transparent: rgba(22, 21, 19, 0);
+  --color-glass-pill: rgba(255, 255, 255, 0.92);
+  --color-glass-pill-border: rgba(22, 21, 19, 0.1);
+  --color-glass-dark: rgba(22, 21, 19, 0.72);
+  --color-on-media: #ffffff;
+  --color-on-media-muted: rgba(255, 255, 255, 0.84);
+  --color-toast-bg: #161513;
+  --color-toast-text: #f7f5f0;
+  --color-toast-dismiss-hover: rgba(247, 245, 240, 0.16);
 
-  /* Typography Scale */
-  --font-family-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-size-h1: 1.75rem;
-  --font-size-h2: 1.15rem;
-  --font-size-h3: 1.05rem;
+  /* Editorial Shadows */
+  --shadow-sm: 0 1px 2px rgba(22, 21, 19, 0.05);
+  --shadow-md: 0 10px 28px rgba(22, 21, 19, 0.08);
+  --shadow-lg: 0 24px 56px rgba(22, 21, 19, 0.18);
+  --shadow-card-hover: 0 16px 34px rgba(22, 21, 19, 0.1);
+
+  /* Typography */
+  --font-family-display: "Plus Jakarta Sans", "DM Sans", system-ui, -apple-system, sans-serif;
+  --font-family-sans: "DM Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-family-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --tracking-display: -0.03em;
+  --font-size-hero: clamp(2rem, 3.2vw, 2.75rem);
+  --font-size-h1: 1.85rem;
+  --font-size-h2: 1.2rem;
+  --font-size-h3: 1.08rem;
   --font-size-body: 0.95rem;
   --font-size-sm: 0.85rem;
   --font-size-xs: 0.75rem;
@@ -83,11 +106,95 @@
 
   /* Radii */
   --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
   --radius-full: 999px;
+
+  /* Motion (Compositor-Friendly) */
+  --ease-editorial: cubic-bezier(0.22, 1, 0.36, 1);
+  --duration-fast: 160ms;
+  --duration-base: 260ms;
+  --duration-media: 420ms;
 
   /* Focus Ring */
   --focus-ring: 2px solid var(--color-primary);
   --focus-ring-offset: 2px;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --color-primary: #f0652f;
+  --color-primary-hover: #ff7945;
+  --color-primary-soft: #2e1a12;
+  --color-primary-border: #63331e;
+
+  --color-accent: #f38b61;
+  --color-accent-soft: #291a14;
+  --color-accent-surface: #382218;
+  --color-accent-border: #613926;
+  --color-accent-border-hover: #874e34;
+
+  --color-bg: #11100e;
+  --color-surface: #1a1916;
+  --color-surface-subtle: #22201c;
+  --color-surface-hover: #2b2823;
+  --color-border: #2e2b26;
+  --color-border-strong: #464139;
+  --color-text: #f4f1ea;
+  --color-muted: #b5aea3;
+  --color-on-primary: #141210;
+
+  --color-danger: #f05252;
+  --color-danger-hover: #f98080;
+  --color-danger-bg: #2c1515;
+  --color-danger-bg-strong: #3f1b1b;
+  --color-danger-border: #6c2828;
+  --color-danger-border-hover: #913838;
+  --color-danger-text: #fca5a5;
+
+  --color-success-bg: #13271c;
+  --color-success-bg-strong: #193827;
+  --color-success-border: #26593d;
+  --color-success-text: #86efac;
+  --color-success-solid: #34d399;
+
+  --color-warning-bg: #291f0e;
+  --color-warning-bg-strong: #3a2b12;
+  --color-warning-border: #62481c;
+  --color-warning-border-strong: #876326;
+  --color-warning-text: #fcd34d;
+  --color-warning-solid: #f59e0b;
+
+  --color-info-bg: #211f1b;
+  --color-info-bg-strong: #2c2924;
+  --color-info-border: #3f3b34;
+  --color-info-text: #dfd9cf;
+
+  --color-member-bg: #282520;
+  --color-member-text: #e3ddd3;
+
+  --color-neutral-bg: #24221e;
+  --color-neutral-text: #d6d0c6;
+  --color-completed-bg: #2e2b26;
+  --color-completed-text: #e5dfd5;
+
+  --color-nav-bg: rgba(26, 25, 22, 0.9);
+  --color-backdrop: rgba(8, 7, 6, 0.76);
+  --color-scrim-strong: rgba(10, 9, 8, 0.9);
+  --color-scrim-mid: rgba(10, 9, 8, 0.42);
+  --color-scrim-transparent: rgba(10, 9, 8, 0);
+  --color-glass-pill: rgba(26, 25, 22, 0.9);
+  --color-glass-pill-border: rgba(244, 241, 234, 0.14);
+  --color-glass-dark: rgba(17, 16, 14, 0.78);
+  --color-on-media: #ffffff;
+  --color-on-media-muted: rgba(255, 255, 255, 0.84);
+  --color-toast-bg: #f4f1ea;
+  --color-toast-text: #11100e;
+  --color-toast-dismiss-hover: rgba(17, 16, 14, 0.12);
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.28);
+  --shadow-md: 0 12px 30px rgba(0, 0, 0, 0.36);
+  --shadow-lg: 0 26px 60px rgba(0, 0, 0, 0.52);
+  --shadow-card-hover: 0 16px 36px rgba(0, 0, 0, 0.42);
 }

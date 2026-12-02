@@ -10,6 +10,7 @@ import {
   unfollowClub,
   updateClubMembership,
 } from "../api/community-api";
+import { CLUB_BANNER_PRESETS, getClubBannerImage } from "../lib/media";
 import type { AuthUser } from "../types/auth";
 import type {
   Club,
@@ -46,6 +47,7 @@ export function ClubSection({
   const [code, setCode] = useState("");
   const [category, setCategory] = useState<ClubCategory>("TECH");
   const [description, setDescription] = useState("");
+  const [bannerImageUrl, setBannerImageUrl] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -100,12 +102,14 @@ export function ClubSection({
       setCode(editing.code);
       setCategory(editing.category);
       setDescription(editing.description);
+      setBannerImageUrl(editing.bannerImageUrl ?? "");
       setFormError(null);
     } else {
       setName("");
       setCode("");
       setCategory("TECH");
       setDescription("");
+      setBannerImageUrl("");
       setFormError(null);
     }
   }, [editing]);
@@ -153,13 +157,14 @@ export function ClubSection({
     const cleanName = name.trim();
     const cleanCode = code.trim().toUpperCase();
     const cleanDescription = description.trim();
+    const cleanBannerUrl = bannerImageUrl.trim();
 
     if (cleanName.length < 2 || cleanName.length > 60) {
-      setFormError("Club name must be 2–60 characters.");
+      setFormError("Club name must be 2-60 characters.");
       return;
     }
     if (cleanCode.length < 2 || cleanCode.length > 20) {
-      setFormError("Club code must be 2–20 characters (e.g. FCODE).");
+      setFormError("Club code must be 2-20 characters (e.g. FCODE).");
       return;
     }
     if (cleanDescription.length > 1000) {
@@ -167,11 +172,18 @@ export function ClubSection({
       return;
     }
 
+    const bannerField: Partial<ClubPayload> = cleanBannerUrl
+      ? { bannerImageUrl: cleanBannerUrl }
+      : editing?.bannerImageUrl
+        ? { bannerImageUrl: null }
+        : {};
+
     const payload: ClubPayload = {
       name: cleanName,
       code: cleanCode,
       category,
       description: cleanDescription,
+      ...bannerField,
     };
 
     setSubmitting(true);
@@ -185,6 +197,7 @@ export function ClubSection({
         setCode("");
         setCategory("TECH");
         setDescription("");
+        setBannerImageUrl("");
       }
       await Promise.all([loadClubs(), onClubsChanged()]);
     } catch (err) {
@@ -422,6 +435,60 @@ export function ClubSection({
                 disabled={submitting}
               />
             </label>
+
+            <div className="field field-wide media-picker-field">
+              <div className="media-picker-label-row">
+                <label htmlFor="club-banner-url-input" className="media-picker-label">
+                  Banner image URL (optional)
+                </label>
+                {bannerImageUrl && (
+                  <button
+                    type="button"
+                    className="media-clear-btn"
+                    onClick={() => setBannerImageUrl("")}
+                    disabled={submitting}
+                  >
+                    Use category default
+                  </button>
+                )}
+              </div>
+              <input
+                id="club-banner-url-input"
+                type="url"
+                value={bannerImageUrl}
+                onChange={(e) => setBannerImageUrl(e.target.value)}
+                placeholder="https://... or choose a club photo preset below"
+                disabled={submitting}
+              />
+              <div
+                className="media-preset-grid media-preset-grid-4"
+                role="group"
+                aria-label="Club banner image presets"
+              >
+                {CLUB_BANNER_PRESETS.map((preset) => {
+                  const selected = bannerImageUrl.trim() === preset.url;
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      className={`media-preset-tile${selected ? " is-selected" : ""}`}
+                      onClick={() => setBannerImageUrl(selected ? "" : preset.url)}
+                      aria-pressed={selected}
+                      aria-label={`Select ${preset.label} banner image`}
+                      disabled={submitting}
+                    >
+                      <img
+                        src={preset.url}
+                        alt={preset.label}
+                        className="media-preset-thumb"
+                        loading="lazy"
+                      />
+                      <span className="media-preset-caption">{preset.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           </div>
 
           <div className="form-actions">
@@ -524,28 +591,41 @@ export function ClubSection({
             const isExpanded = expandedClubId === club.id;
             const membershipStatus = club.myMembershipStatus ?? null;
 
+            const bannerUrl = getClubBannerImage(club);
+
             return (
               <article key={club.id} className="panel club-card">
-                <div className="card-top">
-                  <div className="badge-group">
-                    <span className="club-code-badge">{club.code}</span>
-                    <span className="club-category-badge">{club.category}</span>
-                  </div>
-                  <div className="badge-group">
-                    {club._count && (
-                      <span className="club-event-count">
-                        {club._count.events} {club._count.events === 1 ? "event" : "events"}
-                      </span>
-                    )}
-                    <span className="club-event-count">
-                      {followerCount} {followerCount === 1 ? "follower" : "followers"}
-                    </span>
+                <div className="club-card-media">
+                  <img
+                    src={bannerUrl}
+                    alt={club.name}
+                    className="club-card-img"
+                    loading="lazy"
+                  />
+                  <div className="media-overlay-top">
+                    <div className="badge-group">
+                      <span className="club-code-badge">{club.code}</span>
+                      <span className="club-category-badge">{club.category}</span>
+                    </div>
                   </div>
                 </div>
 
-                <h3 className="card-title">{club.name}</h3>
+                <div className="club-card-body">
+                  <div className="card-top">
+                    <h3 className="card-title">{club.name}</h3>
+                    <div className="badge-group">
+                      {club._count && (
+                        <span className="club-event-count">
+                          {club._count.events} {club._count.events === 1 ? "event" : "events"}
+                        </span>
+                      )}
+                      <span className="club-event-count">
+                        {followerCount} {followerCount === 1 ? "follower" : "followers"}
+                      </span>
+                    </div>
+                  </div>
 
-                {club.description ? (
+                  {club.description ? (
                   <p className="club-description">{club.description}</p>
                 ) : (
                   <p className="club-description muted">No description provided.</p>
@@ -808,6 +888,7 @@ export function ClubSection({
                     </button>
                   </div>
                 )}
+                </div>
               </article>
             );
           })}

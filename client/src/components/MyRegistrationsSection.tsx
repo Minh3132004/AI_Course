@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { fetchMyBookmarks, removeEventBookmark } from "../api/engagement-api";
 import { cancelRegistration, fetchMyRegistrations } from "../api/registrations-api";
+import { getEventCoverImage } from "../lib/media";
 import type { AuthUser } from "../types/auth";
 import type { ClubEvent, MyRegistrationItem } from "../types/event";
 import { QrTicketBadge } from "./QrTicketBadge";
@@ -153,70 +154,81 @@ export function MyRegistrationsSection({
             });
 
             const ticketCode = item.ticketCode ?? item.id;
+            const coverUrl = getEventCoverImage(event);
 
             return (
               <article key={item.id} className="panel event-card ticket-card">
-                <div className="card-top">
-                  <div className="badge-group">
-                    <span className="club-badge">{event.clubName}</span>
-                    <span className="category-badge">{event.category}</span>
+                <div className="ticket-card-media">
+                  <img
+                    src={coverUrl}
+                    alt={event.title}
+                    className="event-card-img"
+                    loading="lazy"
+                  />
+                  <div className="media-overlay-top">
+                    <div className="badge-group">
+                      <span className="club-badge">{event.clubName}</span>
+                      <span className="category-badge">{event.category}</span>
+                    </div>
+                    <span
+                      className={`reg-status-badge reg-status-${item.status.toLowerCase()}`}
+                    >
+                      {statusLabel}
+                    </span>
                   </div>
-                  <span
-                    className={`reg-status-badge reg-status-${item.status.toLowerCase()}`}
-                  >
-                    {statusLabel}
-                  </span>
                 </div>
 
-                <h3 className="card-title">{event.title}</h3>
+                <div className="event-card-body">
+                  <h3 className="card-title">{event.title}</h3>
 
-                <dl className="card-meta">
-                  <div>
-                    <dt>When</dt>
-                    <dd>{startsAtFormatted}</dd>
-                  </div>
-                  <div>
-                    <dt>Venue</dt>
-                    <dd>{event.location}</dd>
-                  </div>
-                  <div>
-                    <dt>Event Status</dt>
-                    <dd>
-                      <span
-                        className={`status-badge status-${event.status.toLowerCase()}`}
+                  <dl className="card-meta">
+                    <div>
+                      <dt>When</dt>
+                      <dd>{startsAtFormatted}</dd>
+                    </div>
+                    <div>
+                      <dt>Venue</dt>
+                      <dd>{event.location}</dd>
+                    </div>
+                    <div>
+                      <dt>Event Status</dt>
+                      <dd>
+                        <span
+                          className={`status-badge status-${event.status.toLowerCase()}`}
+                        >
+                          {event.status}
+                        </span>
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>Booked On</dt>
+                      <dd>{registeredAtFormatted}</dd>
+                    </div>
+                  </dl>
+
+                  <QrTicketBadge
+                    ticketCode={ticketCode}
+                    eventTitle={event.title}
+                    compact
+                  />
+
+                  <div className="card-actions ticket-actions">
+                    {canCancel ? (
+                      <button
+                        type="button"
+                        className="btn danger-outline btn-sm"
+                        onClick={() => void handleCancel(item)}
+                        disabled={isCancelling}
+                        aria-label={`Cancel registration for ${event.title}`}
                       >
-                        {event.status}
+                        {isCancelling ? "Cancelling..." : "Cancel Registration"}
+                      </button>
+                    ) : (
+                      <span className="ticket-locked-note">
+                        {isCheckedIn ? "Checked in at the door" : "Event completed"}
                       </span>
-                    </dd>
+                    )}
                   </div>
-                  <div>
-                    <dt>Booked On</dt>
-                    <dd>{registeredAtFormatted}</dd>
-                  </div>
-                </dl>
-
-                <QrTicketBadge
-                  ticketCode={ticketCode}
-                  eventTitle={event.title}
-                  compact
-                />
-
-                <div className="card-actions ticket-actions">
-                  {canCancel ? (
-                    <button
-                      type="button"
-                      className="btn danger-outline btn-sm"
-                      onClick={() => void handleCancel(item)}
-                      disabled={isCancelling}
-                      aria-label={`Cancel registration for ${event.title}`}
-                    >
-                      {isCancelling ? "Cancelling..." : "Cancel Registration"}
-                    </button>
-                  ) : (
-                    <span className="ticket-locked-note">
-                      {isCheckedIn ? "Checked in at the door" : "Event completed"}
-                    </span>
-                  )}
                 </div>
               </article>
             );
@@ -243,20 +255,29 @@ export function MyRegistrationsSection({
                 dateStyle: "medium",
                 timeStyle: "short",
               });
+              const coverUrl = getEventCoverImage(ev);
               return (
                 <li key={ev.id} className="panel bookmark-row">
-                  <div className="bookmark-row-info">
-                    <div className="badge-group">
-                      <span className="club-badge">{ev.clubName}</span>
-                      <span className="category-badge">{ev.category}</span>
-                      <span className={`status-badge status-${ev.status.toLowerCase()}`}>
-                        {ev.status}
+                  <div className="bookmark-row-lead">
+                    <img
+                      src={coverUrl}
+                      alt={ev.title}
+                      className="bookmark-row-thumb"
+                      loading="lazy"
+                    />
+                    <div className="bookmark-row-info">
+                      <div className="badge-group">
+                        <span className="club-badge">{ev.clubName}</span>
+                        <span className="category-badge">{ev.category}</span>
+                        <span className={`status-badge status-${ev.status.toLowerCase()}`}>
+                          {ev.status}
+                        </span>
+                      </div>
+                      <strong className="bookmark-row-title">{ev.title}</strong>
+                      <span className="bookmark-row-meta">
+                        {formattedDate} &middot; {ev.location}
                       </span>
                     </div>
-                    <strong className="bookmark-row-title">{ev.title}</strong>
-                    <span className="bookmark-row-meta">
-                      {formattedDate} &middot; {ev.location}
-                    </span>
                   </div>
                   <div className="bookmark-row-actions">
                     {onSelectEvent && (

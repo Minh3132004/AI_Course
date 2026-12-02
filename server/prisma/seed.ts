@@ -108,6 +108,7 @@ async function main(): Promise<void> {
       category: "TECH",
       description:
         "FPT University software engineering, algorithms, and competitive programming club.",
+      bannerImageUrl: "/images/club-tech.jpg",
     },
     {
       name: "JS Club",
@@ -115,6 +116,7 @@ async function main(): Promise<void> {
       category: "TECH",
       description:
         "Japanese Software Engineers community running web engineering workshops and tech talks.",
+      bannerImageUrl: "/images/event-workshop.jpg",
     },
     {
       name: "F-Media",
@@ -122,6 +124,7 @@ async function main(): Promise<void> {
       category: "MEDIA",
       description:
         "Campus creative media club specializing in photography, video production, and design.",
+      bannerImageUrl: "/images/club-creative.jpg",
     },
     {
       name: "DSC",
@@ -129,6 +132,7 @@ async function main(): Promise<void> {
       category: "TECH",
       description:
         "Developer Student Club exploring cloud architecture, applied AI tooling, and open source.",
+      bannerImageUrl: "/images/hero-campus.jpg",
     },
   ] as const;
 
@@ -141,12 +145,14 @@ async function main(): Promise<void> {
         code: spec.code,
         category: spec.category,
         description: spec.description,
+        bannerImageUrl: spec.bannerImageUrl,
       },
       create: {
         name: spec.name,
         code: spec.code,
         category: spec.category,
         description: spec.description,
+        bannerImageUrl: spec.bannerImageUrl,
         ownerId: organizer.id,
       },
     });
@@ -162,62 +168,106 @@ async function main(): Promise<void> {
     {
       id: "seed-event-fcode-ts-backend",
       club: fcode,
-      title: "Production TypeScript & Prisma API Workshop",
+      title: "React & AI Agents Workshop",
       category: "WORKSHOP",
       location: "Alpha Building - Room 302",
       startsAt: daysFromNow(7, 2),
       capacity: 45,
       status: "PUBLISHED",
       description:
-        "Hands-on lab covering schema validation, relational modeling, and automated API testing.",
+        "Hands-on lab building interactive React 19 interfaces wired to structured AI agent workflows.",
+      coverImageUrl: "/images/event-workshop.jpg",
     },
     {
       id: "seed-event-jsclub-career-talk",
       club: jsClub,
-      title: "Engineering in Tokyo: Full-Stack Tech Talkshow",
+      title: "TypeScript & Prisma Architecture Talk",
       category: "TALKSHOW",
       location: "Beta Auditorium - Hall A",
       startsAt: daysFromNow(12, 7),
       capacity: 120,
       status: "PUBLISHED",
       description:
-        "Panel discussion on engineering culture, code review habits, and system reliability.",
+        "Deep-dive panel on strict TypeScript contracts, relational Prisma modeling, and production reliability.",
+      coverImageUrl: "/images/event-talkshow.jpg",
     },
     {
       id: "seed-event-fmedia-visual-lab",
       club: fmedia,
-      title: "Campus Event Photography & Lighting Clinic",
-      category: "WORKSHOP",
+      title: "Campus Short Film & Lighting Sprint",
+      category: "COMPETITION",
       location: "Gamma Studio - Floor 2",
       startsAt: daysFromNow(16, 6),
       capacity: 35,
       status: "PUBLISHED",
       description:
-        "Practical session on low-light stage framing, color grading workflows, and rapid delivery.",
+        "Timed creative sprint on low-light stage framing, color grading workflows, and short-form storytelling.",
+      coverImageUrl: "/images/event-media.jpg",
     },
     {
       id: "seed-event-dsc-cloud-sprint",
       club: dsc,
-      title: "DSC Cloud & AI Mini Hackathon 2026",
+      title: "Cloud Native & Gemini Hackathon",
       category: "COMPETITION",
       location: "Innovation Hub - Main Hall",
       startsAt: daysFromNow(22, 1),
       capacity: 80,
       status: "PUBLISHED",
       description:
-        "One-day team challenge building campus utility prototypes with live mentor checkpoints.",
+        "One-day team challenge building cloud-native campus prototypes powered by Gemini with live mentor checkpoints.",
+      coverImageUrl: "/images/event-hackathon.jpg",
     },
     {
       id: "seed-event-fcode-open-mixer",
-      club: fcode,
-      title: "New Semester Tech Clubs Welcome Mixer",
+      club: fmedia,
+      title: "Acoustic Night & Club Open House",
       category: "SOCIAL",
       location: "Central Courtyard Stage",
       startsAt: daysFromNow(28, 10),
       capacity: 150,
       status: "PUBLISHED",
       description:
-        "Open networking night connecting freshers with project leads across all campus tech clubs.",
+        "Evening acoustic showcase and open networking night welcoming freshers across all FPT campus clubs.",
+      coverImageUrl: "/images/event-social.jpg",
+    },
+    {
+      id: "seed-event-dsc-campus-showcase",
+      club: dsc,
+      title: "FPT Campus Tech Showcase & Demo Day",
+      category: "TALKSHOW",
+      location: "Campus Plaza & Innovation Atrium",
+      startsAt: daysFromNow(32, 3),
+      capacity: 200,
+      status: "PUBLISHED",
+      description:
+        "Live student product demos, alumni lightning talks, and engineering career Q&A across the campus courtyard.",
+      coverImageUrl: "/images/hero-campus.jpg",
+    },
+    {
+      id: "seed-event-fcode-systems-clinic",
+      club: fcode,
+      title: "Distributed Systems & Backend Clinic",
+      category: "WORKSHOP",
+      location: "Alpha Building - Lab 405",
+      startsAt: daysFromNow(36, 2),
+      capacity: 50,
+      status: "PUBLISHED",
+      description:
+        "Practical debugging clinic covering PostgreSQL indexing, transactional queues, and API resilience under load.",
+      coverImageUrl: "/images/club-tech.jpg",
+    },
+    {
+      id: "seed-event-fmedia-design-jam",
+      club: fmedia,
+      title: "Creative Zine & Campus Visual Design Jam",
+      category: "SOCIAL",
+      location: "Gamma Creative Commons",
+      startsAt: daysFromNow(40, 8),
+      capacity: 60,
+      status: "PUBLISHED",
+      description:
+        "Collaborative poster, typography, and editorial photography jam bringing together campus designers and storytellers.",
+      coverImageUrl: "/images/club-creative.jpg",
     },
   ] as const;
 
@@ -235,6 +285,7 @@ async function main(): Promise<void> {
         capacity: spec.capacity,
         status: spec.status,
         description: spec.description,
+        coverImageUrl: spec.coverImageUrl,
       },
       create: {
         id: spec.id,
@@ -248,6 +299,7 @@ async function main(): Promise<void> {
         capacity: spec.capacity,
         status: spec.status,
         description: spec.description,
+        coverImageUrl: spec.coverImageUrl,
       },
     });
   }

@@ -22,6 +22,7 @@ export interface SafeUser {
   studentId: string | null;
   major: string | null;
   bio: string;
+  avatarUrl: string | null;
   isActive: boolean;
   organizerRequestStatus: string;
   createdAt: Date;
@@ -54,6 +55,7 @@ export const PUBLIC_USER_SELECT = {
   studentId: true,
   major: true,
   bio: true,
+  avatarUrl: true,
   isActive: true,
   organizerRequestStatus: true,
   createdAt: true,
@@ -73,6 +75,7 @@ export function toSafeUser(user: {
   studentId: string | null;
   major: string | null;
   bio: string;
+  avatarUrl: string | null;
   isActive: boolean;
   organizerRequestStatus: string;
   createdAt: Date;
@@ -85,6 +88,7 @@ export function toSafeUser(user: {
     studentId: user.studentId,
     major: user.major,
     bio: user.bio,
+    avatarUrl: user.avatarUrl,
     isActive: user.isActive,
     organizerRequestStatus: user.organizerRequestStatus,
     createdAt: user.createdAt,

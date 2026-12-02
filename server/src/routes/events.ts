@@ -1,6 +1,7 @@
 import { Router, type RequestHandler } from "express";
 import { z } from "zod";
 import { formatAttendeesCsv } from "../lib/csv.js";
+import { optionalImageUrlSchema } from "../lib/validation.js";
 import { optionalAuth, requireAuth, requireOrganizer } from "../middleware/auth.js";
 import { aiPromoLimiter } from "../middleware/rate-limit.js";
 import {
@@ -148,6 +149,7 @@ const createEventSchema = z.object({
   capacity: capacityField,
   status: eventStatusSchema.optional(),
   description: descriptionField.optional(),
+  coverImageUrl: optionalImageUrlSchema,
 });
 
 const updateEventSchema = z
@@ -161,6 +163,7 @@ const updateEventSchema = z
     capacity: capacityField.optional(),
     status: eventStatusSchema.optional(),
     description: descriptionField.optional(),
+    coverImageUrl: optionalImageUrlSchema,
   })
   .refine(
     (data) => Object.keys(data).length > 0,

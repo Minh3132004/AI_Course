@@ -17,6 +17,7 @@ model User {
   studentId              String?
   major                  String?
   bio                    String              @default("")
+  avatarUrl              String?
   isActive               Boolean             @default(true)
   organizerRequestStatus String              @default("NONE")
   createdAt              DateTime            @default(now())
@@ -38,6 +39,7 @@ model Club {
   code          String             @unique
   category      String             @default("TECH")
   description   String             @default("")
+  bannerImageUrl String?
   ownerId       String
   owner         User               @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   events        Event[]
@@ -62,6 +64,7 @@ model Event {
   capacity      Int                 @default(50)
   status        String              @default("PUBLISHED")
   description   String              @default("")
+  coverImageUrl String?
   aiPromoJson   String?
   registrations EventRegistration[]
   bookmarks     EventBookmark[]

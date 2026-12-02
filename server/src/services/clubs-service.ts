@@ -20,6 +20,7 @@ const CLUB_LIST_INCLUDE = {
       name: true,
       email: true,
       role: true,
+      avatarUrl: true,
     },
   },
   _count: {
@@ -42,6 +43,7 @@ const CLUB_DETAIL_INCLUDE = {
       name: true,
       email: true,
       role: true,
+      avatarUrl: true,
     },
   },
   events: {
@@ -56,6 +58,7 @@ const CLUB_DETAIL_INCLUDE = {
       capacity: true,
       status: true,
       description: true,
+      coverImageUrl: true,
       clubId: true,
       organizerId: true,
       createdAt: true,
@@ -96,12 +99,14 @@ export interface CreateClubInput {
   name: string;
   code?: string;
   description?: string;
+  bannerImageUrl?: string | null;
 }
 
 export interface UpdateClubInput {
   name?: string;
   code?: string;
   description?: string;
+  bannerImageUrl?: string | null;
 }
 
 function normalizeMembershipStatus(status: string | undefined): MyMembershipStatus {
@@ -242,6 +247,7 @@ export async function createClub(
         name,
         code: input.code?.trim() ?? "",
         description: input.description?.trim() ?? "",
+        bannerImageUrl: input.bannerImageUrl ?? null,
         ownerId,
       },
       include: CLUB_LIST_INCLUDE,
@@ -286,6 +292,9 @@ export async function updateClub(
         ...(input.code !== undefined ? { code: input.code.trim() } : {}),
         ...(input.description !== undefined
           ? { description: input.description.trim() }
+          : {}),
+        ...(input.bannerImageUrl !== undefined
+          ? { bannerImageUrl: input.bannerImageUrl }
           : {}),
       },
       include: CLUB_LIST_INCLUDE,

@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { z } from "zod";
+import { optionalImageUrlSchema } from "../lib/validation.js";
 import { requireAuth } from "../middleware/auth.js";
 import {
   changePassword,
@@ -28,6 +29,7 @@ const updateProfileSchema = z
       .union([z.string().trim().max(80, "Major must be at most 80 characters"), z.null()])
       .optional(),
     bio: z.string().trim().max(500, "Bio must be at most 500 characters").optional(),
+    avatarUrl: optionalImageUrlSchema,
   })
   .refine(
     (data) => Object.keys(data).length > 0,

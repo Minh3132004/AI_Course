@@ -23,6 +23,7 @@ export interface UpdateProfileInput {
   studentId?: string | null;
   major?: string | null;
   bio?: string;
+  avatarUrl?: string | null;
 }
 
 export type OrganizerRequestDecision = "APPROVED" | "REJECTED";
@@ -67,6 +68,13 @@ export async function updateUserProfile(
         ? null
         : input.major.trim() || null;
 
+  const normalizedAvatarUrl =
+    input.avatarUrl === undefined
+      ? undefined
+      : input.avatarUrl === null
+        ? null
+        : input.avatarUrl.trim() || null;
+
   const updated = await prisma.user.update({
     where: { id: userId },
     data: {
@@ -74,6 +82,7 @@ export async function updateUserProfile(
       ...(normalizedStudentId !== undefined ? { studentId: normalizedStudentId } : {}),
       ...(normalizedMajor !== undefined ? { major: normalizedMajor } : {}),
       ...(input.bio !== undefined ? { bio: input.bio.trim() } : {}),
+      ...(normalizedAvatarUrl !== undefined ? { avatarUrl: normalizedAvatarUrl } : {}),
     },
     select: PUBLIC_USER_SELECT,
   });

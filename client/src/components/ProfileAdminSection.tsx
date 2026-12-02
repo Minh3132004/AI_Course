@@ -8,6 +8,7 @@ import {
   updateAdminUserStatus,
   updateMyProfile,
 } from "../api/profile-api";
+import { getInitials } from "../lib/media";
 import type { AuthUser } from "../types/auth";
 import type { AdminUserItem } from "../types/community";
 
@@ -31,6 +32,8 @@ export function ProfileAdminSection({
   const [studentId, setStudentId] = useState(currentUser.studentId ?? "");
   const [major, setMajor] = useState(currentUser.major ?? "");
   const [bio, setBio] = useState(currentUser.bio ?? "");
+  const [avatarUrl, setAvatarUrl] = useState(currentUser.avatarUrl ?? "");
+  const [avatarFailed, setAvatarFailed] = useState(false);
 
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -60,6 +63,8 @@ export function ProfileAdminSection({
       setStudentId(data.studentId ?? "");
       setMajor(data.major ?? "");
       setBio(data.bio ?? "");
+      setAvatarUrl(data.avatarUrl ?? "");
+      setAvatarFailed(false);
     } catch (err) {
       setProfileError(err instanceof Error ? err.message : "Failed to load profile");
     } finally {
@@ -97,9 +102,11 @@ export function ProfileAdminSection({
 
     const cleanName = name.trim();
     if (cleanName.length < 2 || cleanName.length > 80) {
-      setProfileError("Name must be 2–80 characters.");
+      setProfileError("Name must be 2-80 characters.");
       return;
     }
+
+    const cleanAvatar = avatarUrl.trim();
 
     setSavingProfile(true);
     try {
@@ -108,6 +115,7 @@ export function ProfileAdminSection({
         studentId: studentId.trim(),
         major: major.trim(),
         bio: bio.trim(),
+        avatarUrl: cleanAvatar || null,
       });
       setProfile(updated);
       onProfileUpdated?.(updated);
@@ -244,12 +252,50 @@ export function ProfileAdminSection({
             <p className="empty-state">Loading profile...</p>
           ) : (
             <>
+              <div className="profile-avatar-row">
+                <div className="profile-avatar-frame" aria-hidden="true">
+                  {avatarUrl.trim() && !avatarFailed ? (
+                    <img
+                      src={avatarUrl.trim()}
+                      alt=""
+                      className="profile-avatar-img"
+                      onError={() => setAvatarFailed(true)}
+                    />
+                  ) : (
+                    <span className="profile-avatar-initials">
+                      {getInitials(name || profile.name)}
+                    </span>
+                  )}
+                </div>
+                <div className="profile-avatar-summary">
+                  <strong className="profile-avatar-name">{name.trim() || profile.name}</strong>
+                  <span className="profile-avatar-sub">
+                    {major.trim() || "Campus Member"}
+                    {studentId.trim() ? ` · ${studentId.trim()}` : ""}
+                  </span>
+                </div>
+              </div>
+
               <div className="form-grid">
                 <label className="field field-wide">
                   <span>Full name *</span>
                   <input
                     value={name}
                     onChange={(e) => setName(e.target.value)}
+                    disabled={savingProfile}
+                  />
+                </label>
+
+                <label className="field field-wide">
+                  <span>Avatar image URL (optional)</span>
+                  <input
+                    type="url"
+                    value={avatarUrl}
+                    onChange={(e) => {
+                      setAvatarUrl(e.target.value);
+                      setAvatarFailed(false);
+                    }}
+                    placeholder="https://example.com/avatar.jpg"
                     disabled={savingProfile}
                   />
                 </label>

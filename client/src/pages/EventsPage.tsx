@@ -33,10 +33,26 @@ import type {
 
 type ActiveTab = "events" | "clubs" | "tickets" | "analytics" | "profile";
 type EventsViewMode = "list" | "calendar";
+type ThemeMode = "light" | "dark";
+
+const THEME_STORAGE_KEY = "clubhub.theme";
+
+function readInitialTheme(): ThemeMode {
+  try {
+    const stored = window.localStorage.getItem(THEME_STORAGE_KEY);
+    if (stored === "dark" || stored === "light") {
+      return stored;
+    }
+  } catch {
+    // ignore storage access issues
+  }
+  return "light";
+}
 
 export function EventsPage() {
   const { user, loading: authLoading, logout } = useAuth();
 
+  const [theme, setTheme] = useState<ThemeMode>(readInitialTheme);
   const [activeTab, setActiveTab] = useState<ActiveTab>("events");
   const [eventsViewMode, setEventsViewMode] = useState<EventsViewMode>("list");
   const [authModalOpen, setAuthModalOpen] = useState(false);
@@ -95,6 +111,19 @@ export function EventsPage() {
   const showToast = useCallback((message: string) => {
     setToastMessage(message);
   }, []);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    try {
+      window.localStorage.setItem(THEME_STORAGE_KEY, theme);
+    } catch {
+      // ignore storage errors
+    }
+  }, [theme]);
+
+  function handleToggleTheme() {
+    setTheme((prev) => (prev === "dark" ? "light" : "dark"));
+  }
 
   useEffect(() => {
     if (!toastMessage) return;
@@ -402,6 +431,50 @@ export function EventsPage() {
           </div>
 
           <div className="nav-auth">
+            <button
+              type="button"
+              className="btn secondary btn-sm theme-toggle-btn"
+              onClick={handleToggleTheme}
+              aria-pressed={theme === "dark"}
+              aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+              title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+            >
+              {theme === "dark" ? (
+                <svg
+                  className="theme-toggle-icon"
+                  width="15"
+                  height="15"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <circle cx="12" cy="12" r="4" />
+                  <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
+                </svg>
+              ) : (
+                <svg
+                  className="theme-toggle-icon"
+                  width="15"
+                  height="15"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+                </svg>
+              )}
+              <span className="theme-toggle-label">
+                {theme === "dark" ? "Light" : "Dark"}
+              </span>
+            </button>
             {authLoading ? (
               <span className="auth-status-text">Checking session...</span>
             ) : displayUser ? (
@@ -622,11 +695,12 @@ export function EventsPage() {
               </p>
             ) : (
               <section className="events-grid" aria-label="Club events">
-                {events.map((event) => (
+                {events.map((event, idx) => (
                   <EventCard
                     key={event.id}
                     event={event}
                     currentUser={displayUser}
+                    featured={idx === 0 && !hasFilters}
                     registrationBusy={busyEventId === event.id}
                     isBookmarked={bookmarkedIds.has(event.id)}
                     bookmarkBusy={bookmarkBusyId === event.id}

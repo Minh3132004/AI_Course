@@ -7,6 +7,7 @@ export interface UpdateProfilePayload {
   studentId?: string;
   major?: string;
   bio?: string;
+  avatarUrl?: string | null;
 }
 
 export interface ChangePasswordPayload {

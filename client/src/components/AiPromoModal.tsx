@@ -14,7 +14,7 @@ const TONE_OPTIONS: { value: PromoTone; label: string }[] = [
   { value: "casual", label: "Casual" },
 ];
 
-const DEFAULT_DISCLAIMER = "AI-generated draft — review before publishing.";
+const DEFAULT_DISCLAIMER = "AI-generated draft - review before publishing.";
 
 export function AiPromoModal({ event, onClose, onPromoUpdated }: AiPromoModalProps) {
   const [tone, setTone] = useState<PromoTone>("energetic");
