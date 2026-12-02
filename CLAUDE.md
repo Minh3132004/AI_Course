@@ -3,7 +3,7 @@
 > Auto-read by Claude Code at the start of every session. Keep under 150 lines, concrete, and true to the current repo state.
 
 ## Project
-**StudyCrew** (Nhom01) – campus study session finder and AI recap/quiz web app for FPT University SE students. Full spec: `docs/PRD.md`. Problem statement: `docs/problem-statement.md`.
+**ClubHub** (Nhom01) – university club and event management web app with capacity tracking, attendee registrations, and an AI promo/checklist assistant. Full spec: `docs/PRD.md`. Problem statement: `docs/problem-statement.md`.
 
 ## Tech stack
 - Monorepo: npm workspaces (`client`, `server`)
@@ -29,19 +29,19 @@ npm run build             # typecheck + production build for server + client
 - `server/prisma/schema.prisma` – database schema and migrations
 - `server/src/index.ts` – server bootstrap (loads env, listens on `PORT`)
 - `server/src/app.ts` – Express app, middleware, route registration, error handler
-- `server/src/routes/` – one Express router per resource (`sessions.ts`); zod validation here
+- `server/src/routes/` – one Express router per resource (`events.ts`); zod validation here
 - `server/src/services/` – business logic & Prisma calls (no Express `req`/`res` objects here)
 - `server/src/lib/prisma.ts` – shared `PrismaClient` singleton
-- `client/src/pages/` – top-level views (`SessionsPage.tsx`)
-- `client/src/components/` – reusable UI components (`SessionForm.tsx`, `SessionCard.tsx`)
-- `client/src/api/` – typed `fetch` wrappers (`sessions-api.ts`)
-- `client/src/types/` – shared frontend TypeScript types (`session.ts`)
+- `client/src/pages/` – top-level views (`EventsPage.tsx`)
+- `client/src/components/` – reusable UI components (`EventForm.tsx`, `EventCard.tsx`)
+- `client/src/api/` – typed `fetch` wrappers (`events-api.ts`)
+- `client/src/types/` – shared frontend TypeScript types (`event.ts`)
 
 ## Conventions
 - TypeScript `strict: true`; avoid `any` unless justified in a comment.
 - Validate every request body and query with `zod` in the route layer.
-- Return all errors as `{ "error": "<clear message>" }` with proper HTTP status (`400`, `404`, `409`, `500`).
-- Use `kebab-case` for non-component files (`sessions-service.ts`, `sessions-api.ts`) and `PascalCase` for React components (`SessionCard.tsx`).
+- Return all errors as `{ "error": "<clear message>" }` with proper HTTP status (`400`, `403`, `404`, `409`, `500`).
+- Use `kebab-case` for non-component files (`events-service.ts`, `events-api.ts`) and `PascalCase` for React components (`EventCard.tsx`).
 - Keep client requests relative (`/api/...`); Vite proxies `/api` to `http://localhost:3000` in dev.
 - Only implement what is asked. List optional suggestions separately instead of silently adding features.
 
@@ -56,4 +56,3 @@ npm run build             # typecheck + production build for server + client
 ## Security rules (expanded in Session 7)
 - Never expose stack traces or raw Prisma errors in API responses.
 - Keep `.env` and SQLite `*.db` files in `.gitignore`.
-

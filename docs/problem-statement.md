@@ -12,26 +12,25 @@
 | Nguyễn Xuân Trường | DE190310 | Reviewer (5th member) |
 
 ## 1. Who is the user?
-Undergraduate Software Engineering students at FPT University (Years 1–3) taking exam-heavy or lab-heavy courses (e.g. `PRO192`, `CSD201`, `PRJ301`, `SWP391`) who want small, focused study sessions (3–6 people) on campus or online before practical exams and project milestones.
+Student club organizers (presidents, event leads, core members) and student attendees across university clubs at FPT University (e.g. F-Code, JS Club, DSC, F-Media, music and sports clubs) who run workshops, talkshows, competitions, and recruitment events every semester.
 
 ## 2. What is their pain?
-Today, students post "looking for study group" messages in large Zalo/Facebook groups or Discord channels. Messages get buried within minutes, schedules clash, there is no clear seat limit or topic agenda, and attendees often show up without knowing what to prepare or leave without a summary. From our own experience across 3 semesters (and talking to classmates in the same cohort), forming a reliable 4-person study session takes 30–60 minutes of back-and-forth chat and still suffers from last-minute no-shows.
+Today, clubs manage events across fragmented tools: announcements on Facebook fanpages, sign-ups in Google Forms, capacity tracking in Google Sheets, and manual check-ins at the door. Organizers frequently overshoot room capacity, waste hours copying attendee lists and drafting recap/promo posts, and students miss events because there is no single campus calendar showing available seats and event status in real time.
 
 ## 3. Proposed solution
-**StudyCrew** is a lightweight web app (React + TypeScript + Node.js + PostgreSQL) where students create, discover, and join structured campus study sessions by course code and time slot. Each session has a host, topic agenda, location/meeting link, seat cap, and participant list (host-only edit/close permissions). After a session, the host can paste raw notes and use an LLM-powered **Recap & Quick Quiz** feature to generate a 5-question practice quiz and action checklist for everyone who attended.
+**ClubHub** is a full-stack web application (React + TypeScript + Node.js/Express + Prisma/PostgreSQL) that centralizes student club events in one portal. Club organizers can create, publish, edit, and manage events with seat capacities and attendee registrations (with organizer-only edit/delete and check-in permissions), while students browse upcoming events by club or category and register in one click. An LLM-powered **Event Promo & Ops Assistant** turns an event's details into a ready-to-publish social announcement and organizer preparation checklist.
 
 ## 4. Why now / why us?
-All five team members are FPT SE students who face this exact problem every exam block, so we have direct access to real users for testing and feedback. The scope fits cleanly into 9 weeks (2+ core entities: `StudySession`, `Registration`, `SessionRecap`; auth + owner-only permissions; 1 LLM feature) and can naturally expand into **EXE101** with tutor matching, campus room availability, and attendance reputation.
+All five team members are FPT students who actively join or help run campus club workshops and tech talks, giving us direct access to real club leads for requirements and usability testing. The scope fits 9 weeks cleanly (core entities: `Club`, `Event`, `EventRegistration`, `User`; role-based organizer permissions; 1 LLM assistant feature) and has strong commercial/startup potential to expand in **EXE101** with QR ticket check-in, budget tracking, and multi-campus club portals.
 
 ## 5. First guess at the main user flow
-1. Sign up / sign in with student email.
-2. Browse or filter open study sessions by course code (`CSD201`, `PRJ301`, etc.) and date.
-3. Create a new study session (course, topic, time, location, max seats) or join an existing session with one click.
-4. Host manages attendees and marks the session as completed.
-5. Host pastes session notes → clicks **Generate Recap & Quiz** → attendees review the summary and practice questions.
+1. Sign up / sign in as a Student or Club Organizer.
+2. Browse and filter published club events by club name, category (`WORKSHOP`, `TALKSHOW`, `COMPETITION`, `SOCIAL`), and status.
+3. Organizer creates or edits an event (club, title, category, venue, start time, seat capacity, status, description).
+4. Student registers for an open event (capacity enforced server-side) or cancels before start time; organizer checks in attendees.
+5. Organizer clicks **Generate Promo & Checklist** → LLM generates a structured event announcement and run-of-show checklist saved to the event.
 
 ## 6. Risks and open questions
-- **Cold start / low supply:** Students won't return if there are few active sessions. *Open question:* Should we seed sessions with class representatives or support sharing a public invite link directly into Zalo/Discord?
-- **No-shows:** Free sign-ups can lead to empty seats. *Open question:* Is a simple "confirm 2 hours before" toggle enough for MVP?
-- **LLM cost & hallucinated quiz answers:** Calling an LLM API requires rate-limiting and a disclaimer that generated questions are study aids, not official exam keys.
-
+- **Organizer verification:** Anyone signing up shouldn't impersonate an official club. *Open question:* Should organizer accounts require an invite code or admin approval in MVP?
+- **No-shows at free campus events:** Students register and skip, leaving empty seats. *Open question:* Should we support a simple waitlist or capacity buffer in later milestones?
+- **LLM reliability & cost:** External LLM API calls can fail or be abused; we must rate-limit generation per organizer and handle API timeouts gracefully.

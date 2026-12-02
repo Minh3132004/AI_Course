@@ -1,100 +1,99 @@
-# PRD – StudyCrew (v1)
+# PRD – ClubHub (v1)
 
 > Product Requirements Document written for **humans and coding agents**. Keep it short, specific and testable.
 > Commit it as `docs/PRD.md` and update it whenever scope changes.
 
 ## 1. Goal
-**StudyCrew** helps undergraduate Software Engineering students at FPT University quickly create, discover, and join structured small-group study sessions (3–6 seats) by course code, then turn raw session notes into an AI-generated recap and 5-question practice quiz.
+**ClubHub** is a university club and event management web app that gives student clubs one place to publish events, track seat capacity and registrations, enforce organizer permissions, and generate AI-assisted event announcements and prep checklists.
 
 ## 2. Users & roles
 | Role | Description | What they can do |
 |------|-------------|------------------|
-| Guest | Not signed in | View the landing page and browse public open study sessions (read-only) |
-| Student (Member) | Signed in with email & password | Create study sessions, join/leave open sessions, view session recaps & quizzes |
-| Session Host (Owner) | The signed-in student who created a specific session | Edit or delete their own session, mark it completed, generate/publish the AI recap & quiz |
+| Guest | Not signed in | View public published events and filter by club/category |
+| Member (Student) | Signed in | Register for or cancel registration on published events, view their upcoming events |
+| Organizer (Club Lead) | Signed in with organizer role | Create, edit, publish/close, and delete their own club events; view & check in attendees; generate AI promo & prep checklist |
 
 ## 3. User stories & acceptance criteria
 Priority scale: **M**ust / **S**hould / **C**ould / **W**on't (this course).
 
-### US-01 (Must) – Manage Study Sessions (CRUD)
-**As a** student, **I want** to create, view, edit, and delete study sessions, **so that** classmates can see accurate time, topic, location, and seat limits.
+### US-01 (Must) – Manage Club Events (CRUD)
+**As a** club organizer, **I want** to create, view, edit, and delete club events, **so that** students always see accurate venue, schedule, category, and seat capacity.
 
 Acceptance criteria (Given / When / Then):
-- **Given** I am on the Sessions page, **when** I submit the form with a valid course code (`CSD201`), topic (`Binary Search Tree review`), host name, future start time, location, and max seats (`4`), **then** `POST /api/sessions` returns HTTP `201`, the session is stored in the database, and it appears in the list immediately.
-- **Given** I submit the session form with an empty topic or `maxSeats` outside `2..12`, **when** I click Save, **then** I see a clear validation message, `POST /api/sessions` returns HTTP `400` with `{ "error": "..." }` if called directly, and nothing is saved.
-- **Given** a session exists in the list, **when** I click Edit, change the location to `Library Room 204`, and save, **then** `PUT /api/sessions/:id` returns HTTP `200` and the updated location persists after a page reload.
-- **Given** a session exists in the list, **when** I click Delete and confirm, **then** `DELETE /api/sessions/:id` returns HTTP `204` and the session disappears from both the list and the database.
+- **Given** I am on the Events Management page, **when** I submit valid event details (club name `F-Code`, title `React & AI Workshop`, category `WORKSHOP`, venue `Gamma Hall 301`, start time, capacity `50`, status `PUBLISHED`), **then** `POST /api/events` returns HTTP `201`, persists the record in the database, and displays it in the event list immediately.
+- **Given** I submit the event form with an empty title or `capacity` outside `5..500`, **when** I click Save, **then** I see an inline validation error, `POST /api/events` returns HTTP `400` with `{ "error": "..." }` if called directly, and nothing is written to the database.
+- **Given** an event exists in the list, **when** I click Edit, change venue to `Alpha 202` and status to `CLOSED`, and click Save, **then** `PUT /api/events/:id` returns HTTP `200` and the updated values persist after a page reload.
+- **Given** an event exists in the list, **when** I click Delete and confirm, **then** `DELETE /api/events/:id` returns HTTP `204` and the event disappears from both the UI and the database.
 
-### US-02 (Must) – Filter & Discover Open Sessions
-**As a** student preparing for an exam, **I want** to filter sessions by course code and status, **so that** I can find a relevant open group in seconds.
+### US-02 (Must) – Filter & Discover Club Events
+**As a** student, **I want** to filter events by club name, category, and status, **so that** I can quickly find upcoming workshops or competitions that match my interests.
 
 Acceptance criteria (Given / When / Then):
-- **Given** there are sessions for `CSD201` and `PRJ301`, **when** I filter by course code `CSD201`, **then** only `CSD201` sessions are displayed within `< 1 s` on localhost.
-- **Given** no session matches my filter, **when** the filter is applied, **then** I see an empty-state message ("No study sessions match your filter") instead of a blank screen.
+- **Given** there are events under `F-Code` (`WORKSHOP`) and `F-Media` (`SOCIAL`), **when** I filter by club `F-Code` or category `WORKSHOP`, **then** only matching events render within `< 1 s` on localhost.
+- **Given** no event matches the active filters, **when** the filter is applied, **then** the UI shows `"No events match your filter."` instead of a blank screen.
 
-### US-03 (Must) – Student Authentication & Host-Only Permissions
-**As a** session host, **I want** accounts with login and owner-only edit/delete checks, **so that** other students cannot alter or delete my study session.
+### US-03 (Must) – Authentication & Organizer-Only Permissions
+**As a** club organizer, **I want** account authentication and server-enforced ownership checks, **so that** other users cannot edit or delete my club's events.
 
 Acceptance criteria (Given / When / Then):
 - **Given** I register with a valid email and password (`>= 8` characters), **when** I submit Sign Up, **then** my password is stored hashed on the server and I receive an authenticated session.
-- **Given** I am signed in as Student B and a session is owned by Student A, **when** I attempt `PUT` or `DELETE /api/sessions/:id`, **then** the server rejects the request with HTTP `403` and `{ "error": "Only the host can modify this session" }`.
+- **Given** I am signed in as User B and an event belongs to Organizer A, **when** I send `PUT` or `DELETE /api/events/:id`, **then** the server rejects the request with HTTP `403` and `{ "error": "Only the event organizer can modify this event" }`.
 
-### US-04 (Must) – Join & Leave a Study Session
-**As a** signed-in student, **I want** to join an open session with available seats or leave before it starts, **so that** the host knows the real headcount.
-
-Acceptance criteria (Given / When / Then):
-- **Given** an open session has `3/4` seats taken, **when** I click Join, **then** a `Registration` record is created, seat count becomes `4/4`, and the button changes to Leave.
-- **Given** a session is full (`4/4`) or already joined by me, **when** another join request is sent, **then** the server returns HTTP `409` with `{ "error": "Session is full" }` (or `"Already joined"`) and seat count does not exceed `maxSeats`.
-
-### US-05 (Must) – AI Session Recap & 5-Question Quick Quiz
-**As a** session host, **I want** to paste raw study notes and generate a structured recap plus 5 practice questions via an LLM API, **so that** attendees can review key points after the session.
+### US-04 (Must) – Student Event Registration & Capacity Enforcement
+**As a** signed-in student, **I want** to register for a published event or cancel my seat, **so that** my spot is reserved and organizers know the real attendee count.
 
 Acceptance criteria (Given / When / Then):
-- **Given** I am the host of a session and paste at least 30 characters of notes, **when** I click Generate Recap, **then** the backend calls the LLM API, saves the summary and 5 multiple-choice questions to `SessionRecap`, and displays them with a "Study aid only" disclaimer.
-- **Given** the LLM API fails or times out, **when** I click Generate Recap, **then** the server returns HTTP `502` with `{ "error": "AI recap is temporarily unavailable" }` and the raw notes remain preserved in the form.
+- **Given** a `PUBLISHED` event has `49/50` seats taken, **when** I click Register, **then** an `EventRegistration` record is saved, the seat count updates to `50/50`, and my action changes to Cancel Registration.
+- **Given** an event is already at capacity (`50/50`), `CLOSED`, or already registered by me, **when** a registration request is sent, **then** the server returns HTTP `409` with `{ "error": "..." }` and never exceeds `capacity`.
 
-### US-06 (Should) – Attendance Confirmation Toggle
-**As a** host, **I want** attendees to confirm attendance 2 hours before start time, **so that** no-show seats can be released.
+### US-05 (Must) – AI Event Promo & Organizer Checklist Generator
+**As a** club organizer, **I want** to generate a social media announcement and preparation checklist from an event's details via an LLM API, **so that** I save time preparing event communications and logistics.
 
-### US-07 (Could) – Shareable Invite Link
-**As a** host, **I want** a one-click Copy Invite Link button formatted for Zalo/Discord, **so that** I can recruit classmates faster.
+Acceptance criteria (Given / When / Then):
+- **Given** I own an event with a title, category, venue, and description (`>= 20` characters), **when** I click Generate Promo & Checklist, **then** the server calls the LLM API, saves the generated post and checklist items to the event, and displays them with an editable preview.
+- **Given** the LLM API fails or times out, **when** I click Generate Promo & Checklist, **then** the server returns HTTP `502` with `{ "error": "AI assistant is temporarily unavailable" }` and existing event data remains intact.
+
+### US-06 (Should) – Club Profiles & Member Roster
+**As a** club lead, **I want** a dedicated club page listing our description, core team, and all past/upcoming events, **so that** new students can learn about the club in one link.
+
+### US-07 (Could) – Attendee Check-In List & CSV Export
+**As an** event organizer, **I want** to toggle attendees as checked-in at the door and export the attendance list as CSV, **so that** I can report participation to the Student Affairs office.
 
 ### US-08 (Won't – this course)
-Real-time chat, video conferencing, university SSO integration, native mobile apps, and paid tutoring payments.
+Online ticket payments, automated Facebook/Zalo posting bots, university FeID SSO, live video streaming, and native mobile apps.
 
 ## 4. Data model (first version)
 | Entity | Key fields | Relations |
 |--------|-----------|-----------|
-| `User` *(added in S3)* | `id`, `email` (unique), `passwordHash`, `name`, `createdAt` | `1–n StudySession`, `1–n Registration` |
-| `StudySession` *(M1)* | `id`, `courseCode`, `topic`, `hostName`, `location`, `startsAt`, `maxSeats`, `status` (`OPEN \| FULL \| COMPLETED`), `notes`, `ownerId?`, `createdAt`, `updatedAt` | `n–1 User`, `1–n Registration`, `1–1 SessionRecap` |
-| `Registration` *(added in S3)* | `id`, `sessionId`, `userId`, `confirmed`, `createdAt` | `n–1 StudySession`, `n–1 User` (unique `sessionId + userId`) |
-| `SessionRecap` *(added in S5)* | `id`, `sessionId` (unique), `summary`, `quizJson`, `createdAt` | `1–1 StudySession` |
+| `User` *(S3)* | `id`, `email` (unique), `passwordHash`, `name`, `role` (`MEMBER \| ORGANIZER`), `createdAt` | `1–n Club`, `1–n Event`, `1–n EventRegistration` |
+| `Club` *(S3)* | `id`, `name` (unique), `code`, `description`, `ownerId`, `createdAt` | `n–1 User`, `1–n Event` |
+| `Event` *(M1)* | `id`, `clubName`, `title`, `category` (`WORKSHOP \| TALKSHOW \| COMPETITION \| SOCIAL`), `location`, `startsAt`, `capacity`, `status` (`DRAFT \| PUBLISHED \| CLOSED \| COMPLETED`), `description`, `aiPromoJson?`, `clubId?`, `organizerId?`, `createdAt`, `updatedAt` | `n–1 Club`, `n–1 User`, `1–n EventRegistration` |
+| `EventRegistration` *(S3)* | `id`, `eventId`, `userId`, `status` (`REGISTERED \| CHECKED_IN \| CANCELLED`), `createdAt` | `n–1 Event`, `n–1 User` (unique `eventId + userId`) |
 
 ## 5. Main screens / flow
-1. **Sessions Board (`/`)**: Filter bar (course code, status), "+ New Session" form/panel, responsive list of session cards with seat count, Edit, and Delete actions. *(Implemented in M1)*
-2. **Sign Up / Sign In (`/auth`)**: Email + password forms with inline validation. *(S3)*
-3. **Session Detail (`/sessions/:id`)**: Full agenda, attendee list, Join/Leave button, and Host Recap & Quiz panel. *(S3–S5)*
+1. **Events Dashboard (`/`)**: Summary stats, filter bar (club name, category, status), Create/Edit Event form, responsive grid of event cards with capacity, status badges, Edit & Delete actions. *(Implemented in M1)*
+2. **Sign Up / Sign In (`/auth`)**: Student/Organizer login and registration with inline validation. *(S3)*
+3. **Event Detail & Attendees (`/events/:id`)**: Full event brief, Register/Cancel button, attendee roster + check-in, and AI Promo & Checklist panel. *(S3–S5)*
+4. **Clubs Directory (`/clubs`)**: List of student clubs and their linked events. *(S6)*
 
 ## 6. Non-functional requirements (measurable)
-- `GET /api/sessions` with 50 rows responds in `< 500 ms` on localhost; Sessions page renders in `< 1 s`.
-- All API request bodies are validated with `zod`; invalid inputs return HTTP `400` with `{ "error": "<message>" }`.
-- Passwords hashed with `bcrypt`/`scrypt` (S3); ownership checks enforced server-side (never client-only).
+- `GET /api/events` with 50 rows responds in `< 500 ms` on localhost; Events page renders in `< 1 s`.
+- Every API request body and query is validated with `zod`; invalid inputs return HTTP `400` with `{ "error": "<message>" }`.
+- Passwords hashed with `bcrypt`/`scrypt` (S3); organizer ownership checks enforced server-side.
 - Responsive layout usable without horizontal scrolling on a `375 px` wide mobile viewport.
 - Zero secrets committed to Git; `.env` is gitignored and `.env.example` documents all required env vars.
 
 ## 7. Out of scope
-- Real-time chat, WebSockets, or built-in voice/video calls.
-- University FPT SSO / FeID integration or automated room booking with campus facilities.
-- Push notifications, email reminders, or calendar sync.
-- Payment processing or paid tutor marketplace.
-- Native iOS/Android apps.
+- Paid ticketing or payment gateway integrations (VNPay, MoMo, Stripe).
+- Automated posting directly to Facebook Graph API or Zalo OA.
+- University SSO (FeID) or automated campus room booking integrations.
+- Real-time chat, live streaming, or native mobile apps.
 
 ## 8. Constraints
 - **Stack:** npm workspaces (`client`: React + Vite + TypeScript; `server`: Node.js + Express + TypeScript + Prisma + SQLite locally → PostgreSQL in S9; `zod` validation).
 - **Timeline:** 9 weeks part-time across a 5-student team (`Nhom01`); M1 due before Session 3.
-- **Budget:** Free-tier hosting/DB only (Vercel/Render + Supabase/Neon); LLM feature must be rate-limited and work with free/course API key.
+- **Budget:** Free-tier hosting/DB only (Vercel/Render + Supabase/Neon); LLM calls rate-limited and compatible with free/course API keys.
 
 ## 9. Open questions
-- Should `courseCode` be free text (validated against pattern like `^[A-Z]{3}\d{3}$`) or a fixed dropdown of FPT SE courses? *(Current decision for M1: uppercase string `2–12` chars so any course works.)*
-- When `User` auth lands in S3, should existing anonymous M1 sessions be wiped or assigned to a seeded demo host?
-
+- Should `clubName` stay a free-text input in M1 and migrate to a foreign key `clubId` referencing `Club` in S3? *(Decision: yes, keeps M1 single-entity CRUD clean and extends naturally in S3.)*
+- How should organizer roles be assigned during Demo Day testing? *(Proposed: role selector on Sign Up for demo convenience, with a note in security docs for S7.)*

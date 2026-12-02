@@ -24,12 +24,17 @@ body {
 }
 
 .container {
-  max-width: 960px;
+  max-width: 980px;
   margin: 0 auto;
   padding: 24px 16px 48px;
 }
 
 .page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 12px;
+  flex-wrap: wrap;
   margin-bottom: 20px;
 }
 
@@ -40,6 +45,15 @@ body {
 
 .subtitle {
   margin: 4px 0 0;
+  color: var(--muted);
+}
+
+.header-stats {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 6px 14px;
+  font-size: 0.9rem;
   color: var(--muted);
 }
 
@@ -119,7 +133,7 @@ textarea:focus {
 }
 
 .filter-bar .field {
-  flex: 1 1 180px;
+  flex: 1 1 160px;
 }
 
 .btn {
@@ -180,13 +194,13 @@ textarea:focus {
   padding: 32px 16px;
 }
 
-.sessions-grid {
+.events-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
   gap: 14px;
 }
 
-.session-card {
+.event-card {
   margin-bottom: 0;
   display: flex;
   flex-direction: column;
@@ -198,13 +212,29 @@ textarea:focus {
   justify-content: space-between;
   align-items: center;
   gap: 8px;
+  flex-wrap: wrap;
 }
 
-.course-badge {
+.badge-group {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.club-badge {
   background: #eff6ff;
   color: #1d4ed8;
   font-weight: 700;
   font-size: 0.8rem;
+  padding: 3px 8px;
+  border-radius: 999px;
+}
+
+.category-badge {
+  background: #f5f3ff;
+  color: #6d28d9;
+  font-weight: 600;
+  font-size: 0.75rem;
   padding: 3px 8px;
   border-radius: 999px;
 }
@@ -216,12 +246,17 @@ textarea:focus {
   border-radius: 999px;
 }
 
-.status-open {
+.status-draft {
+  background: #f1f5f9;
+  color: #475569;
+}
+
+.status-published {
   background: #ecfdf5;
   color: #065f46;
 }
 
-.status-full {
+.status-closed {
   background: #fef3c7;
   color: #92400e;
 }
@@ -231,7 +266,7 @@ textarea:focus {
   color: #334155;
 }
 
-.card-topic {
+.card-title {
   margin: 0;
   font-size: 1.05rem;
   word-break: break-word;
@@ -255,7 +290,7 @@ textarea:focus {
   word-break: break-word;
 }
 
-.card-notes {
+.card-description {
   margin: 0;
   padding-top: 8px;
   border-top: 1px solid var(--border);
@@ -278,4 +313,3 @@ textarea:focus {
     grid-template-columns: 1fr;
   }
 }
-

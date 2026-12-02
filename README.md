@@ -1,6 +1,6 @@
-# StudyCrew – Nhom01 (Course 4: The Modern AI Software Developer)
+# ClubHub – Nhom01 (Course 4: The Modern AI Software Developer)
 
-A campus study session finder and AI recap/quiz web app for FPT University SE students.
+A university club and event management web application for FPT University student clubs and attendees.
 
 - **Problem Statement:** [docs/problem-statement.md](docs/problem-statement.md)
 - **PRD (v1):** [docs/PRD.md](docs/PRD.md)
@@ -41,7 +41,7 @@ A campus study session finder and AI recap/quiz web app for FPT University SE st
    npm run dev
    ```
    - Frontend: `http://localhost:5173`
-   - Backend API: `http://localhost:3000/api/sessions` (health check: `http://localhost:3000/api/health`)
+   - Backend API: `http://localhost:3000/api/events` (health check: `http://localhost:3000/api/health`)
 
 ## Useful Commands
 ```bash
@@ -51,14 +51,14 @@ npm run build        # Typecheck + production build for server and client
 npm run db:migrate   # Apply Prisma schema migrations to SQLite
 ```
 
-## API Endpoints (US-01: StudySession CRUD)
+## API Endpoints (US-01: Event CRUD)
 | Method | Endpoint | Description |
 |--------|----------|-------------|
 | `GET` | `/api/health` | Health check (`{ "status": "ok" }`) |
-| `GET` | `/api/sessions` | List sessions (optional `?course=CSD201&status=OPEN`) |
-| `GET` | `/api/sessions/:id` | Get a single session by ID |
-| `POST` | `/api/sessions` | Create a study session (returns `201`) |
-| `PUT` | `/api/sessions/:id` | Update a study session (returns `200`) |
-| `DELETE` | `/api/sessions/:id` | Delete a study session (returns `204`) |
+| `GET` | `/api/events` | List events (optional `?club=F-Code&category=WORKSHOP&status=PUBLISHED`) |
+| `GET` | `/api/events/:id` | Get a single event by ID |
+| `POST` | `/api/events` | Create a club event (returns `201`) |
+| `PUT` | `/api/events/:id` | Update a club event (returns `200`) |
+| `DELETE` | `/api/events/:id` | Delete a club event (returns `204`) |
 
 Validation errors return HTTP `400` with `{ "error": "<message>" }`.

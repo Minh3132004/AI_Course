@@ -1,6 +1,6 @@
 import cors from "cors";
 import express, { type NextFunction, type Request, type Response } from "express";
-import { sessionsRouter } from "./routes/sessions.js";
+import { eventsRouter } from "./routes/events.js";
 
 export function createApp() {
   const app = express();
@@ -12,7 +12,7 @@ export function createApp() {
     res.json({ status: "ok" });
   });
 
-  app.use("/api/sessions", sessionsRouter);
+  app.use("/api/events", eventsRouter);
 
   app.use((_req, res) => {
     res.status(404).json({ error: "Route not found" });
@@ -29,4 +29,3 @@ export function createApp() {
 
   return app;
 }
-

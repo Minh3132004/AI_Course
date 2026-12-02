@@ -1,6 +1,5 @@
-import { SessionsPage } from "./pages/SessionsPage";
+import { EventsPage } from "./pages/EventsPage";
 
 export default function App() {
-  return <SessionsPage />;
+  return <EventsPage />;
 }
-
