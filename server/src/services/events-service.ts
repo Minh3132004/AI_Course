@@ -90,13 +90,22 @@ export interface ListEventsFilter {
   status?: EventStatus;
 }
 
-async function ensureClubExists(clubId: string): Promise<void> {
+async function ensureClubOwnership(
+  clubId: string,
+  organizerId: string,
+): Promise<void> {
   const club = await prisma.club.findUnique({
     where: { id: clubId },
-    select: { id: true },
+    select: { id: true, ownerId: true },
   });
   if (!club) {
-    throw new EventServiceError(400, "Selected club does not exist");
+    throw new EventServiceError(404, "Club not found");
+  }
+  if (club.ownerId !== organizerId) {
+    throw new EventServiceError(
+      403,
+      "Only the club owner can link events to this club",
+    );
   }
 }
 
@@ -196,7 +205,7 @@ export async function createEvent(
   organizerId: string,
 ): Promise<EventWithRegistrationInfo> {
   if (input.clubId) {
-    await ensureClubExists(input.clubId);
+    await ensureClubOwnership(input.clubId, organizerId);
   }
 
   const created = await prisma.event.create({
@@ -231,7 +240,7 @@ export async function updateEvent(
   }
 
   if (input.clubId) {
-    await ensureClubExists(input.clubId);
+    await ensureClubOwnership(input.clubId, actorId);
   }
 
   const updated = await prisma.event.update({
