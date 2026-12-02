@@ -27,6 +27,7 @@ const EVENT_INCLUDE = {
       name: true,
       email: true,
       role: true,
+      avatarUrl: true,
     },
   },
   club: {
@@ -34,6 +35,7 @@ const EVENT_INCLUDE = {
       id: true,
       name: true,
       code: true,
+      bannerImageUrl: true,
     },
   },
   _count: {
@@ -69,6 +71,7 @@ export interface CreateEventInput {
   capacity: number;
   status?: EventStatus;
   description?: string;
+  coverImageUrl?: string | null;
 }
 
 export interface UpdateEventInput {
@@ -81,6 +84,7 @@ export interface UpdateEventInput {
   capacity?: number;
   status?: EventStatus;
   description?: string;
+  coverImageUrl?: string | null;
 }
 
 export interface ListEventsFilter {
@@ -220,6 +224,7 @@ export async function createEvent(
       capacity: input.capacity,
       status: input.status ?? "PUBLISHED",
       description: input.description?.trim() ?? "",
+      coverImageUrl: input.coverImageUrl ?? null,
     },
     include: EVENT_INCLUDE,
   });
@@ -256,6 +261,9 @@ export async function updateEvent(
       ...(input.status !== undefined ? { status: input.status } : {}),
       ...(input.description !== undefined
         ? { description: input.description.trim() }
+        : {}),
+      ...(input.coverImageUrl !== undefined
+        ? { coverImageUrl: input.coverImageUrl }
         : {}),
     },
     include: EVENT_INCLUDE,

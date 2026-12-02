@@ -9,6 +9,7 @@ export interface AuthUser {
   studentId?: string | null;
   major?: string | null;
   bio?: string;
+  avatarUrl?: string | null;
   isActive?: boolean;
   organizerRequestStatus?: OrganizerRequestStatus | string;
   createdAt: string;

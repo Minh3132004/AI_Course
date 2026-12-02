@@ -13,6 +13,7 @@ export interface Club {
   code: string;
   category: ClubCategory;
   description: string;
+  bannerImageUrl?: string | null;
   ownerId: string;
   owner?: ClubOwner | null;
   followerCount?: number;
@@ -34,6 +35,7 @@ export interface ClubPayload {
   code: string;
   category: ClubCategory;
   description: string;
+  bannerImageUrl?: string | null;
 }
 
 export interface ClubMemberItem {

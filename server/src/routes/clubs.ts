@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { z } from "zod";
+import { optionalImageUrlSchema } from "../lib/validation.js";
 import { optionalAuth, requireAuth, requireOrganizer } from "../middleware/auth.js";
 import {
   ClubCommunityError,
@@ -41,6 +42,7 @@ const createClubSchema = z.object({
   name: clubNameSchema,
   code: clubCodeSchema.optional().default(""),
   description: clubDescriptionSchema.optional().default(""),
+  bannerImageUrl: optionalImageUrlSchema,
 });
 
 const updateClubSchema = z
@@ -48,6 +50,7 @@ const updateClubSchema = z
     name: clubNameSchema.optional(),
     code: clubCodeSchema.optional(),
     description: clubDescriptionSchema.optional(),
+    bannerImageUrl: optionalImageUrlSchema,
   })
   .refine(
     (data) => Object.keys(data).length > 0,

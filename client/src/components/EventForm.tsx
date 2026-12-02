@@ -1,4 +1,5 @@
 import { useEffect, useState, type SyntheticEvent } from "react";
+import { EVENT_COVER_PRESETS } from "../lib/media";
 import type { Club } from "../types/club";
 import type { ClubEvent, EventCategory, EventPayload, EventStatus } from "../types/event";
 
@@ -41,6 +42,7 @@ export function EventForm({
   const [capacity, setCapacity] = useState("50");
   const [status, setStatus] = useState<EventStatus>("PUBLISHED");
   const [description, setDescription] = useState("");
+  const [coverImageUrl, setCoverImageUrl] = useState("");
   const [validationError, setValidationError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -54,6 +56,7 @@ export function EventForm({
       setCapacity(String(editing.capacity));
       setStatus(editing.status);
       setDescription(editing.description);
+      setCoverImageUrl(editing.coverImageUrl ?? "");
       setValidationError(null);
     } else {
       setClubId("");
@@ -64,6 +67,7 @@ export function EventForm({
       setCapacity("50");
       setStatus("PUBLISHED");
       setDescription("");
+      setCoverImageUrl("");
       setValidationError(null);
     }
   }, [editing]);
@@ -95,10 +99,11 @@ export function EventForm({
     const cleanClub = clubName.trim();
     const cleanTitle = title.trim();
     const cleanLocation = location.trim();
+    const cleanCoverUrl = coverImageUrl.trim();
     const cap = Number(capacity);
 
     if (cleanClub.length < 2 || cleanClub.length > 60) {
-      setValidationError("Club name must be 2–60 characters (e.g. F-Code).");
+      setValidationError("Club name must be 2-60 characters (e.g. F-Code).");
       return;
     }
     if (!cleanTitle) {
@@ -122,6 +127,12 @@ export function EventForm({
       return;
     }
 
+    const coverField: Partial<EventPayload> = cleanCoverUrl
+      ? { coverImageUrl: cleanCoverUrl }
+      : editing?.coverImageUrl
+        ? { coverImageUrl: null }
+        : {};
+
     const payload: EventPayload = {
       clubName: cleanClub,
       ...(clubId ? { clubId } : {}),
@@ -132,6 +143,7 @@ export function EventForm({
       capacity: cap,
       status,
       description: description.trim(),
+      ...coverField,
     };
 
     await onSubmit(payload);
@@ -161,7 +173,7 @@ export function EventForm({
           <label className="field field-wide">
             <span>Select a registered club (optional)</span>
             <select value={clubId} onChange={(e) => handleClubSelect(e.target.value)}>
-              <option value="">— Type a custom club name below —</option>
+              <option value="">Type a custom club name below</option>
               {clubs.map((club) => (
                 <option key={club.id} value={club.id}>
                   {club.name} ({club.code})
@@ -218,7 +230,7 @@ export function EventForm({
         </label>
 
         <label className="field">
-          <span>Capacity (5–500) *</span>
+          <span>Capacity (5-500) *</span>
           <input
             type="number"
             min={5}
@@ -247,6 +259,57 @@ export function EventForm({
             placeholder="Speakers, prerequisites, bring laptop..."
           />
         </label>
+
+        <div className="field field-wide media-picker-field">
+          <div className="media-picker-label-row">
+            <label htmlFor="event-cover-url-input" className="media-picker-label">
+              Cover image URL (optional)
+            </label>
+            {coverImageUrl && (
+              <button
+                type="button"
+                className="media-clear-btn"
+                onClick={() => setCoverImageUrl("")}
+              >
+                Use category default
+              </button>
+            )}
+          </div>
+          <input
+            id="event-cover-url-input"
+            type="url"
+            value={coverImageUrl}
+            onChange={(e) => setCoverImageUrl(e.target.value)}
+            placeholder="https://... or choose a campus photo preset below"
+          />
+          <div
+            className="media-preset-grid"
+            role="group"
+            aria-label="Event cover image presets"
+          >
+            {EVENT_COVER_PRESETS.map((preset) => {
+              const selected = coverImageUrl.trim() === preset.url;
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  className={`media-preset-tile${selected ? " is-selected" : ""}`}
+                  onClick={() => setCoverImageUrl(selected ? "" : preset.url)}
+                  aria-pressed={selected}
+                  aria-label={`Select ${preset.label} cover image`}
+                >
+                  <img
+                    src={preset.url}
+                    alt={preset.label}
+                    className="media-preset-thumb"
+                    loading="lazy"
+                  />
+                  <span className="media-preset-caption">{preset.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
       </div>
 
       <div className="form-actions">

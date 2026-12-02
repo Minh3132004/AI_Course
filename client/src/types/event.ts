@@ -42,6 +42,7 @@ export interface ClubEvent {
   capacity: number;
   status: EventStatus;
   description: string;
+  coverImageUrl?: string | null;
   aiPromoJson?: string | null;
   organizerId?: string | null;
   clubId?: string | null;
@@ -69,6 +70,7 @@ export interface EventPayload {
   capacity: number;
   status: EventStatus;
   description: string;
+  coverImageUrl?: string | null;
 }
 
 export interface RegistrationUser {

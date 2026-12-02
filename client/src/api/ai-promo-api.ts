@@ -1,7 +1,7 @@
 import type { AiChecklistItem, AiPromoData, AiPromoProvider, PromoTone } from "../types/event";
 import { apiFetch } from "./http";
 
-const DEFAULT_DISCLAIMER = "AI-generated draft — review before publishing.";
+const DEFAULT_DISCLAIMER = "AI-generated draft - review before publishing.";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;

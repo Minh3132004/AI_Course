@@ -8,6 +8,7 @@ import {
   generateAiFeedbackSummary,
   submitEventFeedback,
 } from "../../api/engagement-api";
+import { getEventCoverImage } from "../../lib/media";
 import type { AuthUser } from "../../types/auth";
 import type {
   AiFeedbackSummary,
@@ -305,6 +306,15 @@ export function EventDetailModal({
         aria-modal="true"
         aria-labelledby="event-detail-modal-title"
       >
+        <div className="detail-cover-banner">
+          <img
+            src={getEventCoverImage(event)}
+            alt={event.title}
+            className="detail-cover-img"
+          />
+          <div className="detail-cover-scrim" aria-hidden="true" />
+        </div>
+
         <div className="modal-header">
           <div className="detail-modal-heading">
             <div className="badge-group">
@@ -575,7 +585,7 @@ export function EventDetailModal({
                 <span className="feedback-avg-score">
                   {feedbackData && feedbackData.totalCount > 0
                     ? feedbackData.averageRating.toFixed(1)
-                    : "—"}
+                    : "-"}
                 </span>
                 <div className="feedback-avg-meta">
                   <span className="star-display" aria-hidden="true">
