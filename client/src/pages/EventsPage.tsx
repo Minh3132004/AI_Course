@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { fetchClubs } from "../api/clubs-api";
 import { createEvent, deleteEvent, fetchEvents, updateEvent } from "../api/events-api";
 import { cancelRegistration, registerForEvent } from "../api/registrations-api";
@@ -8,6 +8,8 @@ import { AuthModal, type AuthModalMode } from "../components/AuthModal";
 import { ClubSection } from "../components/ClubSection";
 import { EventCard } from "../components/EventCard";
 import { EventForm } from "../components/EventForm";
+import { DashboardHero } from "../components/generated/DashboardHero";
+import { EventDetailModal } from "../components/generated/EventDetailModal";
 import { MyRegistrationsSection } from "../components/MyRegistrationsSection";
 import { useAuth } from "../context/AuthContext";
 import type { Club } from "../types/club";
@@ -41,12 +43,28 @@ export function EventsPage() {
   const [statusFilter, setStatusFilter] = useState<EventStatus | "">("");
 
   const [busyEventId, setBusyEventId] = useState<string | null>(null);
+  const [detailEventId, setDetailEventId] = useState<string | null>(null);
   const [attendeesEvent, setAttendeesEvent] = useState<ClubEvent | null>(null);
   const [activeAiPromoEvent, setActiveAiPromoEvent] = useState<ClubEvent | null>(null);
   const [ticketsRefreshKey, setTicketsRefreshKey] = useState(0);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  const eventFormSectionRef = useRef<HTMLDivElement | null>(null);
 
   const isOrganizer = user?.role === "ORGANIZER";
   const currentUserId = user?.id ?? null;
+
+  const showToast = useCallback((message: string) => {
+    setToastMessage(message);
+  }, []);
+
+  useEffect(() => {
+    if (!toastMessage) return;
+    const timer = window.setTimeout(() => {
+      setToastMessage(null);
+    }, 4000);
+    return () => window.clearTimeout(timer);
+  }, [toastMessage]);
 
   const loadEvents = useCallback(async () => {
     setLoading(true);
@@ -111,6 +129,17 @@ export function EventsPage() {
     setAttendeesEvent(null);
     setActiveAiPromoEvent(null);
     setActiveTab("events");
+    showToast("Signed out.");
+  }
+
+  function handleJumpToCreateEvent() {
+    setEditing(null);
+    setFormError(null);
+    const container = eventFormSectionRef.current;
+    if (!container) return;
+    container.scrollIntoView({ behavior: "smooth", block: "start" });
+    const firstInput = container.querySelector<HTMLElement>("input, select, textarea");
+    firstInput?.focus();
   }
 
   async function handleSave(payload: EventPayload) {
@@ -120,9 +149,11 @@ export function EventsPage() {
       if (editing) {
         await updateEvent(editing.id, payload);
         setEditing(null);
+        showToast(`Event "${payload.title}" updated.`);
       } else {
         await createEvent(payload);
         setCreateResetKey((prev) => prev + 1);
+        showToast(`Event "${payload.title}" created.`);
       }
       await loadEvents();
     } catch (err) {
@@ -140,10 +171,12 @@ export function EventsPage() {
     try {
       await deleteEvent(event.id);
       if (editing?.id === event.id) setEditing(null);
+      if (detailEventId === event.id) setDetailEventId(null);
       if (attendeesEvent?.id === event.id) setAttendeesEvent(null);
       if (activeAiPromoEvent?.id === event.id) setActiveAiPromoEvent(null);
       await loadEvents();
       setTicketsRefreshKey((prev) => prev + 1);
+      showToast(`Event "${event.title}" deleted.`);
     } catch (err) {
       setLoadError(err instanceof Error ? err.message : "Failed to delete event");
     }
@@ -156,6 +189,7 @@ export function EventsPage() {
       await registerForEvent(event.id);
       await loadEvents();
       setTicketsRefreshKey((prev) => prev + 1);
+      showToast(`Registered seat for "${event.title}".`);
     } catch (err) {
       setLoadError(err instanceof Error ? err.message : "Failed to register for event");
     } finally {
@@ -173,6 +207,7 @@ export function EventsPage() {
       await cancelRegistration(event.id);
       await loadEvents();
       setTicketsRefreshKey((prev) => prev + 1);
+      showToast(`Registration cancelled for "${event.title}".`);
     } catch (err) {
       setLoadError(err instanceof Error ? err.message : "Failed to cancel registration");
     } finally {
@@ -181,44 +216,53 @@ export function EventsPage() {
   }
 
   const hasFilters = Boolean(clubFilter || categoryFilter || statusFilter);
+  const selectedDetailEvent = detailEventId
+    ? (events.find((ev) => ev.id === detailEventId) ?? null)
+    : null;
 
   return (
     <div className="app-shell">
+      <a href="#main-content" className="skip-link">
+        Skip to main content
+      </a>
+
       <nav className="top-nav" aria-label="Main navigation">
         <div className="nav-inner">
           <div className="nav-left">
             <span className="nav-brand">ClubHub</span>
-            <div className="nav-tabs" role="tablist" aria-label="Workspace sections">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeTab === "events"}
-                className={`nav-tab${activeTab === "events" ? " active" : ""}`}
-                onClick={() => setActiveTab("events")}
-              >
-                Events
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeTab === "clubs"}
-                className={`nav-tab${activeTab === "clubs" ? " active" : ""}`}
-                onClick={() => setActiveTab("clubs")}
-              >
-                Clubs
-              </button>
-              {user && (
+            <nav className="nav-primary" aria-label="Primary navigation">
+              <div className="nav-tabs" role="tablist" aria-label="Workspace sections">
                 <button
                   type="button"
                   role="tab"
-                  aria-selected={activeTab === "tickets"}
-                  className={`nav-tab${activeTab === "tickets" ? " active" : ""}`}
-                  onClick={() => setActiveTab("tickets")}
+                  aria-selected={activeTab === "events"}
+                  className={`nav-tab${activeTab === "events" ? " active" : ""}`}
+                  onClick={() => setActiveTab("events")}
                 >
-                  My Tickets
+                  Events
                 </button>
-              )}
-            </div>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === "clubs"}
+                  className={`nav-tab${activeTab === "clubs" ? " active" : ""}`}
+                  onClick={() => setActiveTab("clubs")}
+                >
+                  Clubs
+                </button>
+                {user && (
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={activeTab === "tickets"}
+                    className={`nav-tab${activeTab === "tickets" ? " active" : ""}`}
+                    onClick={() => setActiveTab("tickets")}
+                  >
+                    My Tickets
+                  </button>
+                )}
+              </div>
+            </nav>
           </div>
 
           <div className="nav-auth">
@@ -258,34 +302,54 @@ export function EventsPage() {
         </div>
       </nav>
 
-      <main className="container">
+      <div
+        className="toast-region"
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+      >
+        {toastMessage && (
+          <div className="toast-banner">
+            <span className="toast-text">{toastMessage}</span>
+            <button
+              type="button"
+              className="toast-dismiss"
+              onClick={() => setToastMessage(null)}
+              aria-label="Dismiss notification"
+            >
+              &times;
+            </button>
+          </div>
+        )}
+      </div>
+
+      <main id="main-content" className="container" tabIndex={-1}>
         {activeTab === "events" ? (
           <section aria-label="Club events dashboard">
-            <header className="page-header">
-              <div>
-                <h1>Club Events</h1>
-                <p className="subtitle">University club &amp; event management portal (Nhom01)</p>
-              </div>
-              <div className="header-stats">
-                <span>
-                  <strong>{events.length}</strong> {events.length === 1 ? "event" : "events"}
-                </span>
-              </div>
-            </header>
+            <DashboardHero
+              events={events}
+              clubs={clubs}
+              currentUser={user}
+              onCreateEvent={handleJumpToCreateEvent}
+              onSignIn={() => openAuth("signin")}
+              onViewTickets={() => setActiveTab("tickets")}
+            />
 
             {isOrganizer ? (
-              <EventForm
-                key={editing ? editing.id : `new-${createResetKey}`}
-                editing={editing}
-                clubs={clubs}
-                submitting={submitting}
-                serverError={formError}
-                onSubmit={handleSave}
-                onCancelEdit={() => {
-                  setEditing(null);
-                  setFormError(null);
-                }}
-              />
+              <div id="event-form-section" ref={eventFormSectionRef}>
+                <EventForm
+                  key={editing ? editing.id : `new-${createResetKey}`}
+                  editing={editing}
+                  clubs={clubs}
+                  submitting={submitting}
+                  serverError={formError}
+                  onSubmit={handleSave}
+                  onCancelEdit={() => {
+                    setEditing(null);
+                    setFormError(null);
+                  }}
+                />
+              </div>
             ) : (
               <div className="panel info-banner" role="status">
                 <div className="info-banner-content">
@@ -408,6 +472,7 @@ export function EventsPage() {
                     onCancelRegistration={(ev) => void handleCancelRegistration(ev)}
                     onOpenAttendees={(ev) => setAttendeesEvent(ev)}
                     onOpenAiPromo={(ev) => setActiveAiPromoEvent(ev)}
+                    onSelectDetails={(ev) => setDetailEventId(ev.id)}
                   />
                 ))}
               </section>
@@ -417,7 +482,10 @@ export function EventsPage() {
           <MyRegistrationsSection
             currentUser={user}
             refreshKey={ticketsRefreshKey}
-            onRegistrationCancelled={loadEvents}
+            onRegistrationCancelled={async () => {
+              await loadEvents();
+              showToast("Registration cancelled.");
+            }}
             onBrowseEvents={() => setActiveTab("events")}
           />
         ) : (
@@ -433,6 +501,18 @@ export function EventsPage() {
         isOpen={authModalOpen}
         initialMode={authModalMode}
         onClose={() => setAuthModalOpen(false)}
+      />
+
+      <EventDetailModal
+        event={selectedDetailEvent}
+        currentUser={user}
+        registrationBusy={selectedDetailEvent ? busyEventId === selectedDetailEvent.id : false}
+        onClose={() => setDetailEventId(null)}
+        onRegister={(ev) => void handleRegister(ev)}
+        onCancelRegistration={(ev) => void handleCancelRegistration(ev)}
+        onOpenAttendees={(ev) => setAttendeesEvent(ev)}
+        onOpenAiPromo={(ev) => setActiveAiPromoEvent(ev)}
+        onSignIn={() => openAuth("signin")}
       />
 
       <AttendeesModal

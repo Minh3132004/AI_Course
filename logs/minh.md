@@ -30,6 +30,20 @@
   2. Tightened `CLAUDE.md` with the exact Session 4 commands (`npm run lint`, `npm test`, `npm run test:e2e`), test/CI directory map, and test-first workflow rules while keeping the file under 150 lines.
 - **What I learned:** Running tests against PostgreSQL 16 in CI while keeping SQLite `file:./test.db` as a fast local fallback gives the best of both worlds—fast local iteration without masking PostgreSQL-specific migration or constraint bugs on PRs.
 
+## Session 6
+
+### 2026-12-02 – Session 6: Design tokens (`client/src/styles/tokens.css`), generated UI integration & accessibility audit
+- **Goal:** Establish a single mini design system in `client/src/styles/tokens.css`, integrate exported app-generator components from `client/src/components/generated/` onto our existing real API/state without breaking Session 4 Playwright E2E locators, run a `375px` + WCAG AA accessibility pass, and record the Session 6–10 team role rotation in `README.md`.
+- **Key prompt(s):**
+  > "Extract ClubHub's colours, typography scale, radii, and spacing scale into `client/src/styles/tokens.css` (1 primary, 1 accent, neutral greys, 2 heading sizes, 1 body size, spacing tokens). Integrate the exported UI components in `client/src/components/generated/` into `client/src/` using our existing `client/src/api/` modules and AuthContext without modifying `server/`. Show a plan first."
+  > "Audit `client/src/` for accessibility issues (labels, roles, contrast, keyboard focus, `375px` overflow). List the findings, fix the top 5, update `CLAUDE.md` with the `client/src/styles/tokens.css` rule, and summarize the PR checklist in `docs/mvp-a11y-checklist.md`."
+- **What the agent did:** Defined CSS custom properties in `client/src/styles/tokens.css` (`--color-primary: #1d4ed8`, `--color-accent: #5b21b6`, `--color-muted: #4b5563`, `--font-size-*`, `--space-1`..`--space-8`, `--focus-ring`), integrated generated UI components (`client/src/components/generated/DashboardHero.tsx`, `EventDetailModal.tsx`) onto real API calls, fixed the top 5 accessibility findings (skip link + `<main>` landmark, modal focus trap/restore, WAI-ARIA tablist bindings, disambiguated card `Edit`/`Delete` labels + polite live regions, WCAG AA badge/muted contrast tokens), updated `CLAUDE.md` (< 150 lines) and `README.md` (PostgreSQL setup, full API summary, and rotated S6–S10 roles), and created `docs/mvp-a11y-checklist.md`.
+- **What I checked:** Inspected `client/src/styles/tokens.css` and `CLAUDE.md` line count (`< 150` lines), tested every primary user flow (`Events`, `Clubs`, `My Tickets`, `AuthModal`, `AttendeesModal`, `AiPromoModal`) at `375px` width in DevTools for zero horizontal overflow, navigated the full app keyboard-only (`Tab`/`Shift+Tab`/`Escape`/arrow keys), checked Chrome DevTools Lighthouse Accessibility (`>= 90`), and verified `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`, and Playwright E2E role/label selectors remained green.
+- **What was wrong / what I changed:**
+  1. The app-generator export hardcoded inline hex colours (`#64748b`, `#3b82f6`) and bundled mock event arrays directly inside components, which bypassed `tokens.css` and would have drifted from our backend DTOs. I stripped all mock data, bound every component to `client/src/api/`, and enforced the `CLAUDE.md` rule to use only `client/src/styles/tokens.css` tokens for colours and spacing.
+  2. In the first accessibility pass, repeated `Edit` and `Delete` buttons on event and club cards shared identical accessible names and muted badge text (`--muted` on tinted surfaces) dipped below WCAG AA `4.5:1`. I required per-item `aria-label`s (`Edit <title>`, `Delete <title>`) and darkened the muted/badge foreground tokens in `tokens.css` before marking the checklist complete.
+- **What I learned:** App generators accelerate layout exploration, but keeping them isolated under `client/src/components/generated/` and forcing a token + accessibility + real-API integration pass prevents mock-data leakage and preserves our E2E test suite.
+
 ---
 
 ## Final reflection (Session 10)
