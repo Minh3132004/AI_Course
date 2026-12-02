@@ -1,5 +1,10 @@
+import { AuthProvider } from "./context/AuthContext";
 import { EventsPage } from "./pages/EventsPage";
 
 export default function App() {
-  return <EventsPage />;
+  return (
+    <AuthProvider>
+      <EventsPage />
+    </AuthProvider>
+  );
 }

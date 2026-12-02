@@ -12,6 +12,9 @@ dist/
 server/dist/
 client/dist/
 
+# Generated Prisma test client
+server/src/generated/
+
 # Local SQLite database files
 *.db
 *.db-journal
@@ -22,4 +25,3 @@ server/prisma/*.db-journal
 *.log
 .DS_Store
 Thumbs.db
-

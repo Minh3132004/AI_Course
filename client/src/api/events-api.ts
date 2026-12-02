@@ -1,14 +1,5 @@
 import type { ClubEvent, EventCategory, EventPayload, EventStatus } from "../types/event";
-
-async function parseError(res: Response): Promise<string> {
-  try {
-    const body = (await res.json()) as { error?: string };
-    if (body && typeof body.error === "string") return body.error;
-  } catch {
-    // ignore non-JSON body
-  }
-  return `Request failed (${res.status})`;
-}
+import { apiFetch } from "./http";
 
 export async function fetchEvents(filter?: {
   club?: string;
@@ -20,38 +11,28 @@ export async function fetchEvents(filter?: {
   if (filter?.category) params.set("category", filter.category);
   if (filter?.status) params.set("status", filter.status);
   const query = params.toString();
-  const res = await fetch(query ? `/api/events?${query}` : "/api/events");
-  if (!res.ok) throw new Error(await parseError(res));
-  return (await res.json()) as ClubEvent[];
+  return apiFetch<ClubEvent[]>(query ? `/api/events?${query}` : "/api/events");
 }
 
 export async function createEvent(payload: EventPayload): Promise<ClubEvent> {
-  const res = await fetch("/api/events", {
+  return apiFetch<ClubEvent>("/api/events", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
   });
-  if (!res.ok) throw new Error(await parseError(res));
-  return (await res.json()) as ClubEvent;
 }
 
 export async function updateEvent(
   id: string,
   payload: Partial<EventPayload>,
 ): Promise<ClubEvent> {
-  const res = await fetch(`/api/events/${encodeURIComponent(id)}`, {
+  return apiFetch<ClubEvent>(`/api/events/${encodeURIComponent(id)}`, {
     method: "PUT",
-    headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
   });
-  if (!res.ok) throw new Error(await parseError(res));
-  return (await res.json()) as ClubEvent;
 }
 
 export async function deleteEvent(id: string): Promise<void> {
-  const res = await fetch(`/api/events/${encodeURIComponent(id)}`, {
+  await apiFetch<void>(`/api/events/${encodeURIComponent(id)}`, {
     method: "DELETE",
   });
-  if (!res.ok) throw new Error(await parseError(res));
 }
-
