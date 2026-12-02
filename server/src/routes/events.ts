@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
-import { requireAuth, requireOrganizer } from "../middleware/auth.js";
+import { formatAttendeesCsv } from "../lib/csv.js";
+import { optionalAuth, requireAuth, requireOrganizer } from "../middleware/auth.js";
 import {
   createEvent,
   deleteEvent,
@@ -9,9 +10,23 @@ import {
   listEvents,
   updateEvent,
 } from "../services/events-service.js";
+import {
+  cancelRegistration,
+  listEventRegistrations,
+  registerForEvent,
+  ServiceError,
+  toggleCheckIn,
+} from "../services/registrations-service.js";
 
 const eventCategorySchema = z.enum(["WORKSHOP", "TALKSHOW", "COMPETITION", "SOCIAL"]);
-const eventStatusSchema = z.enum(["DRAFT", "PUBLISHED", "CLOSED", "COMPLETED"]);
+const eventStatusSchema = z.enum(["DRAFT", "PUBLISHED", "FULL", "CLOSED", "COMPLETED"]);
+
+const checkInBodySchema = z
+  .object({
+    checkedIn: z.boolean().optional(),
+    status: z.enum(["REGISTERED", "CHECKED_IN"]).optional(),
+  })
+  .optional();
 
 const isoDateSchema = z
   .string()
@@ -96,7 +111,7 @@ const listQuerySchema = z.object({
 
 export const eventsRouter = Router();
 
-eventsRouter.get("/", async (req, res, next) => {
+eventsRouter.get("/", optionalAuth, async (req, res, next) => {
   try {
     const parsed = listQuerySchema.safeParse(req.query);
     if (!parsed.success) {
@@ -105,21 +120,24 @@ eventsRouter.get("/", async (req, res, next) => {
         .json({ error: parsed.error.issues[0]?.message ?? "Invalid query parameters" });
       return;
     }
-    const events = await listEvents({
-      club: parsed.data.club || undefined,
-      clubId: parsed.data.clubId || undefined,
-      category: parsed.data.category || undefined,
-      status: parsed.data.status || undefined,
-    });
+    const events = await listEvents(
+      {
+        club: parsed.data.club || undefined,
+        clubId: parsed.data.clubId || undefined,
+        category: parsed.data.category || undefined,
+        status: parsed.data.status || undefined,
+      },
+      req.user?.id,
+    );
     res.json(events);
   } catch (err) {
     next(err);
   }
 });
 
-eventsRouter.get("/:id", async (req, res, next) => {
+eventsRouter.get("/:id", optionalAuth, async (req, res, next) => {
   try {
-    const event = await getEventById(req.params.id);
+    const event = await getEventById(req.params.id, req.user?.id);
     if (!event) {
       res.status(404).json({ error: "Event not found" });
       return;
@@ -205,3 +223,132 @@ eventsRouter.delete("/:id", requireAuth, async (req, res, next) => {
     next(err);
   }
 });
+
+eventsRouter.post("/:id/register", requireAuth, async (req, res, next) => {
+  try {
+    if (!req.user) {
+      res.status(401).json({ error: "Authentication required" });
+      return;
+    }
+
+    const registration = await registerForEvent(req.params.id, req.user.id);
+    res.status(201).json(registration);
+  } catch (err) {
+    if (err instanceof ServiceError) {
+      res.status(err.statusCode).json({ error: err.message });
+      return;
+    }
+    next(err);
+  }
+});
+
+eventsRouter.delete("/:id/register", requireAuth, async (req, res, next) => {
+  try {
+    if (!req.user) {
+      res.status(401).json({ error: "Authentication required" });
+      return;
+    }
+
+    const result = await cancelRegistration(req.params.id, req.user.id);
+    res.status(200).json(result);
+  } catch (err) {
+    if (err instanceof ServiceError) {
+      res.status(err.statusCode).json({ error: err.message });
+      return;
+    }
+    next(err);
+  }
+});
+
+eventsRouter.get("/:id/registrations", requireAuth, async (req, res, next) => {
+  try {
+    if (!req.user) {
+      res.status(401).json({ error: "Authentication required" });
+      return;
+    }
+
+    const registrations = await listEventRegistrations(req.params.id, req.user.id);
+    res.json(registrations);
+  } catch (err) {
+    if (err instanceof ServiceError) {
+      res.status(err.statusCode).json({ error: err.message });
+      return;
+    }
+    next(err);
+  }
+});
+
+eventsRouter.get("/:id/registrations/export", requireAuth, async (req, res, next) => {
+  try {
+    if (!req.user) {
+      res.status(401).json({ error: "Authentication required" });
+      return;
+    }
+
+    const registrations = await listEventRegistrations(req.params.id, req.user.id);
+    const csv = formatAttendeesCsv(
+      registrations.map((reg) => ({
+        name: reg.user.name,
+        email: reg.user.email,
+        status: reg.status,
+        registeredAt: reg.createdAt,
+      })),
+    );
+    const safeId = req.params.id.replace(/[^a-zA-Z0-9_-]/g, "") || "event";
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader(
+      "Content-Disposition",
+      `attachment; filename="event-${safeId}-attendees.csv"`,
+    );
+    res.status(200).send(csv);
+  } catch (err) {
+    if (err instanceof ServiceError) {
+      res.status(err.statusCode).json({ error: err.message });
+      return;
+    }
+    next(err);
+  }
+});
+
+eventsRouter.patch(
+  "/:id/registrations/:regId/checkin",
+  requireAuth,
+  async (req, res, next) => {
+    try {
+      if (!req.user) {
+        res.status(401).json({ error: "Authentication required" });
+        return;
+      }
+
+      const parsed = checkInBodySchema.safeParse(req.body ?? {});
+      if (!parsed.success) {
+        res
+          .status(400)
+          .json({ error: parsed.error.issues[0]?.message ?? "Invalid request body" });
+        return;
+      }
+
+      const desiredStatus =
+        parsed.data?.status ??
+        (parsed.data?.checkedIn !== undefined
+          ? parsed.data.checkedIn
+            ? "CHECKED_IN"
+            : "REGISTERED"
+          : undefined);
+
+      const updated = await toggleCheckIn(
+        req.params.id,
+        req.params.regId,
+        req.user.id,
+        desiredStatus,
+      );
+      res.json(updated);
+    } catch (err) {
+      if (err instanceof ServiceError) {
+        res.status(err.statusCode).json({ error: err.message });
+        return;
+      }
+      next(err);
+    }
+  },
+);

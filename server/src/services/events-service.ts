@@ -2,7 +2,13 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "../lib/prisma.js";
 
 export type EventCategory = "WORKSHOP" | "TALKSHOW" | "COMPETITION" | "SOCIAL";
-export type EventStatus = "DRAFT" | "PUBLISHED" | "CLOSED" | "COMPLETED";
+export type EventStatus = "DRAFT" | "PUBLISHED" | "FULL" | "CLOSED" | "COMPLETED";
+export type MyRegistrationStatus = "REGISTERED" | "CHECKED_IN" | null;
+
+const ACTIVE_REGISTRATION_STATUSES: ("REGISTERED" | "CHECKED_IN")[] = [
+  "REGISTERED",
+  "CHECKED_IN",
+];
 
 export class EventServiceError extends Error {
   readonly status: number;
@@ -32,7 +38,13 @@ const EVENT_INCLUDE = {
   },
   _count: {
     select: {
-      registrations: true,
+      registrations: {
+        where: {
+          status: {
+            in: ACTIVE_REGISTRATION_STATUSES,
+          },
+        },
+      },
     },
   },
 } satisfies Prisma.EventInclude;
@@ -40,6 +52,12 @@ const EVENT_INCLUDE = {
 export type EventWithRelations = Prisma.EventGetPayload<{
   include: typeof EVENT_INCLUDE;
 }>;
+
+export type EventWithRegistrationInfo = EventWithRelations & {
+  registeredCount: number;
+  isRegistered: boolean;
+  myRegistrationStatus: MyRegistrationStatus;
+};
 
 export interface CreateEventInput {
   clubName: string;
@@ -82,12 +100,32 @@ async function ensureClubExists(clubId: string): Promise<void> {
   }
 }
 
+function toEventWithRegistrationInfo(
+  event: EventWithRelations,
+  myRegistrationStatus: MyRegistrationStatus,
+): EventWithRegistrationInfo {
+  return {
+    ...event,
+    registeredCount: event._count.registrations,
+    isRegistered: myRegistrationStatus !== null,
+    myRegistrationStatus,
+  };
+}
+
+function normalizeActiveStatus(status: string | undefined): MyRegistrationStatus {
+  if (status === "REGISTERED" || status === "CHECKED_IN") {
+    return status;
+  }
+  return null;
+}
+
 export async function listEvents(
   filter: ListEventsFilter = {},
-): Promise<EventWithRelations[]> {
+  userId?: string,
+): Promise<EventWithRegistrationInfo[]> {
   const club = filter.club?.trim();
   const clubId = filter.clubId?.trim();
-  return prisma.event.findMany({
+  const events = await prisma.event.findMany({
     where: {
       ...(club ? { clubName: { contains: club } } : {}),
       ...(clubId ? { clubId } : {}),
@@ -97,24 +135,71 @@ export async function listEvents(
     include: EVENT_INCLUDE,
     orderBy: [{ startsAt: "asc" }, { createdAt: "desc" }],
   });
+
+  if (!userId || events.length === 0) {
+    return events.map((event) => toEventWithRegistrationInfo(event, null));
+  }
+
+  const userRegistrations = await prisma.eventRegistration.findMany({
+    where: {
+      userId,
+      eventId: { in: events.map((event) => event.id) },
+      status: { in: ACTIVE_REGISTRATION_STATUSES },
+    },
+    select: {
+      eventId: true,
+      status: true,
+    },
+  });
+
+  const statusByEventId = new Map<string, MyRegistrationStatus>();
+  for (const reg of userRegistrations) {
+    statusByEventId.set(reg.eventId, normalizeActiveStatus(reg.status));
+  }
+
+  return events.map((event) =>
+    toEventWithRegistrationInfo(event, statusByEventId.get(event.id) ?? null),
+  );
 }
 
-export async function getEventById(id: string): Promise<EventWithRelations | null> {
-  return prisma.event.findUnique({
+export async function getEventById(
+  id: string,
+  userId?: string,
+): Promise<EventWithRegistrationInfo | null> {
+  const event = await prisma.event.findUnique({
     where: { id },
     include: EVENT_INCLUDE,
   });
+  if (!event) return null;
+
+  if (!userId) {
+    return toEventWithRegistrationInfo(event, null);
+  }
+
+  const registration = await prisma.eventRegistration.findUnique({
+    where: {
+      eventId_userId: { eventId: id, userId },
+    },
+    select: {
+      status: true,
+    },
+  });
+
+  return toEventWithRegistrationInfo(
+    event,
+    normalizeActiveStatus(registration?.status),
+  );
 }
 
 export async function createEvent(
   input: CreateEventInput,
   organizerId: string,
-): Promise<EventWithRelations> {
+): Promise<EventWithRegistrationInfo> {
   if (input.clubId) {
     await ensureClubExists(input.clubId);
   }
 
-  return prisma.event.create({
+  const created = await prisma.event.create({
     data: {
       clubName: input.clubName.trim(),
       clubId: input.clubId ?? null,
@@ -129,13 +214,15 @@ export async function createEvent(
     },
     include: EVENT_INCLUDE,
   });
+
+  return toEventWithRegistrationInfo(created, null);
 }
 
 export async function updateEvent(
   id: string,
   input: UpdateEventInput,
   actorId: string,
-): Promise<EventWithRelations | null> {
+): Promise<EventWithRegistrationInfo | null> {
   const existing = await prisma.event.findUnique({ where: { id } });
   if (!existing) return null;
 
@@ -147,7 +234,7 @@ export async function updateEvent(
     await ensureClubExists(input.clubId);
   }
 
-  return prisma.event.update({
+  const updated = await prisma.event.update({
     where: { id },
     data: {
       ...(input.clubName !== undefined ? { clubName: input.clubName.trim() } : {}),
@@ -164,6 +251,20 @@ export async function updateEvent(
     },
     include: EVENT_INCLUDE,
   });
+
+  const registration = await prisma.eventRegistration.findUnique({
+    where: {
+      eventId_userId: { eventId: id, userId: actorId },
+    },
+    select: {
+      status: true,
+    },
+  });
+
+  return toEventWithRegistrationInfo(
+    updated,
+    normalizeActiveStatus(registration?.status),
+  );
 }
 
 export async function deleteEvent(id: string, actorId: string): Promise<boolean> {
