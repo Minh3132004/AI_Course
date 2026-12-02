@@ -42,8 +42,12 @@
 ---
 
 ## Final reflection (Session 10)
-*(To be completed in Session 10, ~1 page covering the four course prompts:)*
-1. How did your way of working with the agent change from Session 1 to Session 9?
-2. One situation where the agent saved you a lot of time, and one where it cost you time.
-3. Which parts of the product can you explain line by line? Which parts can't you, and why?
-4. Your personal rules for using coding agents from now on (3–5 rules).
+
+1. **Workflow change (S1–S9):** Early on I checked mostly whether Docker and auth booted. After catching fallback JWT secrets in Session 3, I shifted to threat-model prompting: using our strictly read-only `security-auditor` subagent (no `Bash`, no writes), requiring failing security tests before fixes, and locking rules into `CLAUDE.md`. Rotating from Security & DevOps (S1–5) to Tech Lead (S6–10) extended that discipline to `db:seed` and service boundaries.
+2. **Saved vs. cost time:** The agent saved hours writing Supertest regression suites for `helmet`, CORS, `413` caps, `429` rate limits, and prompt/CSV sanitization, plus Semgrep CI. It cost time in Session 7 by proposing `npm audit fix --force` (breaking Prisma/Zod) and missing `ensureClubOwnership` on `updateEvent` after fixing `createEvent`.
+3. **Explain line by line vs. not:** I can explain `docker-compose.yml`, `server/src/app.ts`, `rate-limit.ts`, `ensureClubOwnership`, `sanitizePromptInput`, `server/src/lib/csv.ts`, and `docs/security-report.md` line by line. I cannot explain every React Testing Library assertion in `DashboardHero.test.tsx` or `EventDetailModal.tsx` focus logic without reading them, as Minh and Huy owned frontend UI/tests.
+4. **Personal rules:**
+   - Reject fallback secrets, wildcard CORS, and blind `npm audit fix --force`.
+   - Verify server-side ownership—not just existence—on every foreign key (`clubId`, `eventId`).
+   - Sandbox auditing subagents to read-only tools (`Read, Grep, Glob`, zero `Bash`).
+   - Demand a failing security regression test before fixing any vulnerability.

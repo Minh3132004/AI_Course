@@ -1,5 +1,17 @@
 export const TOKEN_STORAGE_KEY = "clubhub.token";
 
+export function resolveApiUrl(url: string): string {
+  if (!url.startsWith("/api")) {
+    return url;
+  }
+  const baseUrl = (
+    typeof import.meta.env.VITE_API_URL === "string"
+      ? import.meta.env.VITE_API_URL
+      : ""
+  ).replace(/\/+$/, "");
+  return `${baseUrl}${url}`;
+}
+
 export class ApiError extends Error {
   readonly status: number;
 
@@ -54,7 +66,7 @@ export async function apiFetch<T>(url: string, init: RequestInit = {}): Promise<
     headers.set("Content-Type", "application/json");
   }
 
-  const res = await fetch(url, {
+  const res = await fetch(resolveApiUrl(url), {
     ...init,
     headers,
   });

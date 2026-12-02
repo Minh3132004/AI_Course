@@ -40,8 +40,12 @@
 ---
 
 ## Final reflection (Session 10)
-*(To be completed in Session 10, ~1 page covering the four course prompts:)*
-1. How did your way of working with the agent change from Session 1 to Session 9?
-2. One situation where the agent saved you a lot of time, and one where it cost you time.
-3. Which parts of the product can you explain line by line? Which parts can't you, and why?
-4. Your personal rules for using coding agents from now on (3–5 rules).
+
+1. **Workflow change (S1–S9):** In Session 1 I treated tests as an afterthought. By Session 4 I enforced strict red -> green test-first prompts (`GET /api/events/:id/stats`) and built `/test-and-fix` so agents could never weaken assertions. Rotating from QA/Test Lead (S1–5) to Security & DevOps Lead (S6–10) taught me to feed sanitized logs and `/health` evidence to agents instead of asking them to guess.
+2. **Saved vs. cost time:** The agent saved hours configuring our Vitest/Supertest, RTL, and Playwright harness (`server/tests/test-db.ts`), `pino` JSON logs, and `docs/runbook.md`. It cost time in Session 4 when its first registration test only asserted `201` and used brittle `.btn-primary` E2E selectors, forcing a full rewrite for `409` edge cases and role locators.
+3. **Explain line by line vs. not:** I can explain `event-stats.test.ts`, `registrations.test.ts`, `prisma.$transaction` capacity checks, `e2e/clubhub.spec.ts`, `.claude/commands/test-and-fix.md`, `GET /health`, and our Render/Vercel runbook line by line. I cannot explain every CSS token or focus-trap hook in `client/src/components/generated/` because Minh owned Session 6 UI integration.
+4. **Personal rules:**
+   - Write failing tests first and confirm they fail for the right reason.
+   - Require negative status assertions (`400`/`401`/`403`/`404`/`409`) and post-mutation DB checks.
+   - Forbid automations from editing tests to force a green run.
+   - Redact secrets and personal data before pasting production logs into AI tools.
