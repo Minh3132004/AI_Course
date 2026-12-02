@@ -34,3 +34,4 @@ All five team members are FPT SE students who face this exact problem every exam
 - **Cold start / low supply:** Students won't return if there are few active sessions. *Open question:* Should we seed sessions with class representatives or support sharing a public invite link directly into Zalo/Discord?
 - **No-shows:** Free sign-ups can lead to empty seats. *Open question:* Is a simple "confirm 2 hours before" toggle enough for MVP?
 - **LLM cost & hallucinated quiz answers:** Calling an LLM API requires rate-limiting and a disclaimer that generated questions are study aids, not official exam keys.
+
