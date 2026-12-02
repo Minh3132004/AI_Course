@@ -12,6 +12,7 @@ import {
 } from "../services/events-service.js";
 import {
   cancelRegistration,
+  getEventStats,
   listEventRegistrations,
   registerForEvent,
   ServiceError,
@@ -251,6 +252,24 @@ eventsRouter.delete("/:id/register", requireAuth, async (req, res, next) => {
 
     const result = await cancelRegistration(req.params.id, req.user.id);
     res.status(200).json(result);
+  } catch (err) {
+    if (err instanceof ServiceError) {
+      res.status(err.statusCode).json({ error: err.message });
+      return;
+    }
+    next(err);
+  }
+});
+
+eventsRouter.get("/:id/stats", requireAuth, async (req, res, next) => {
+  try {
+    if (!req.user) {
+      res.status(401).json({ error: "Authentication required" });
+      return;
+    }
+
+    const stats = await getEventStats(req.params.id, req.user.id);
+    res.json(stats);
   } catch (err) {
     if (err instanceof ServiceError) {
       res.status(err.statusCode).json({ error: err.message });

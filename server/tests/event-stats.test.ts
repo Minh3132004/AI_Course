@@ -44,7 +44,8 @@ describe("GET /api/events/:id/stats (test-first acceptance)", () => {
     const regRes = await request(app)
       .post(`/api/events/${eventId}/register`)
       .set("Authorization", `Bearer ${studentToken}`);
-    const regId = regRes.body.registration.id as string;
+    expect(regRes.status).toBe(201);
+    const regId = regRes.body.id as string;
 
     await request(app)
       .patch(`/api/events/${eventId}/registrations/${regId}/checkin`)
@@ -117,3 +118,4 @@ describe("GET /api/events/:id/stats (test-first acceptance)", () => {
     expect(res.body).toEqual({ error: "Event not found" });
   });
 });
+

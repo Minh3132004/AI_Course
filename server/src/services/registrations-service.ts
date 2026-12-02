@@ -91,6 +91,15 @@ export interface UserRegistrationWithEvent {
   };
 }
 
+export interface EventStats {
+  eventId: string;
+  capacity: number;
+  registeredCount: number;
+  checkedInCount: number;
+  remainingSeats: number;
+  fillRate: number;
+}
+
 function isUniqueConstraintError(err: unknown): boolean {
   return (
     typeof err === "object" &&
@@ -326,4 +335,50 @@ export async function listUserRegistrations(
       },
     };
   });
+}
+
+export async function getEventStats(
+  eventId: string,
+  userId: string,
+): Promise<EventStats> {
+  const event = await prisma.event.findUnique({
+    where: { id: eventId },
+    select: { id: true, organizerId: true, capacity: true },
+  });
+
+  if (!event) {
+    throw new ServiceError(404, "Event not found");
+  }
+
+  if (event.organizerId !== userId) {
+    throw new ServiceError(403, "Only the event organizer can view attendees");
+  }
+
+  const [registeredCount, checkedInCount] = await Promise.all([
+    prisma.eventRegistration.count({
+      where: {
+        eventId,
+        status: { in: ACTIVE_REGISTRATION_STATUSES },
+      },
+    }),
+    prisma.eventRegistration.count({
+      where: {
+        eventId,
+        status: "CHECKED_IN",
+      },
+    }),
+  ]);
+
+  const remainingSeats = Math.max(0, event.capacity - registeredCount);
+  const fillRate =
+    event.capacity > 0 ? Math.round((registeredCount / event.capacity) * 100) : 0;
+
+  return {
+    eventId: event.id,
+    capacity: event.capacity,
+    registeredCount,
+    checkedInCount,
+    remainingSeats,
+    fillRate,
+  };
 }
