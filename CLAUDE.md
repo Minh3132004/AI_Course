@@ -10,8 +10,8 @@
 - Frontend (`client/`): React 19 + Vite + TypeScript, plain CSS backed by design tokens (`client/src/styles/tokens.css`)
 - Backend (`server/`): Node.js + Express + TypeScript (`tsx` in dev)
 - Database: PostgreSQL 16 via `docker-compose.yml` + Prisma ORM (`server/prisma/schema.prisma`); SQLite fallback (`file:./test.db` + `schema.test.prisma`) for isolated local test runs
-- Auth & Validation: `bcryptjs` password hashing, `jsonwebtoken` (JWT Bearer tokens), `zod` request validation
-- Testing, Lint & CI: Vitest + Supertest (`server/tests/`), Vitest + React Testing Library + jsdom (`client/tests/`), Playwright (`e2e/`), ESLint 9 flat config (`eslint.config.mjs`), GitHub Actions + PostgreSQL 16 (`.github/workflows/ci.yml`)
+- Auth & Security: `bcryptjs` password hashing, `jsonwebtoken` (JWT Bearer tokens), `zod` request validation, `helmet` headers, `express-rate-limit` throttling
+- Testing, Lint & CI: Vitest + Supertest (`server/tests/`), Vitest + React Testing Library + jsdom (`client/tests/`), Playwright (`e2e/`), ESLint 9 flat config (`eslint.config.mjs`), GitHub Actions CI + Semgrep SAST + `npm audit` (`.github/workflows/ci.yml`)
 
 ## Commands
 Run from repo root unless noted:
@@ -40,14 +40,14 @@ npm run build             # typecheck + production build for server + client
 - `POST /api/events/:id/ai-promo`, `PUT /api/events/:id/ai-promo` – organizer AI promo & prep checklist generation and editable draft persistence
 
 ## Project structure
-- `docs/` – `problem-statement.md`, `PRD.md`, `automations.md`, `mvp-a11y-checklist.md`
+- `docs/` – `problem-statement.md`, `PRD.md`, `automations.md`, `mvp-a11y-checklist.md`, `security-report.md`
 - `logs/` – individual AI engineering logs (`minh.md`, `huy.md`, `hieu.md`, `nguyen.md`, `truong.md`)
 - `.claude/` & `.mcp.json` – slash commands (`/test-and-fix`, `/pr-ready`), read-only subagents (`code-reviewer`, `security-auditor`), Playwright MCP config
-- `.github/workflows/ci.yml` – GitHub Actions CI (Postgres 16 service, Prisma migrate, lint, typecheck, unit/API tests, build, Playwright E2E)
+- `.github/workflows/ci.yml` – GitHub Actions CI (`test` job with Postgres 16, `npm audit`, lint, typecheck, unit/API tests, build, Playwright E2E; `security` job running Semgrep)
 - `docker-compose.yml`, `eslint.config.mjs`, `playwright.config.ts` – local DB, linter, and E2E configuration
 - `server/prisma/` – `schema.prisma` (PostgreSQL), `schema.test.prisma` (SQLite fallback), migrations
-- `server/src/index.ts`, `server/src/app.ts` – server bootstrap, Express app, middleware, route mounting, error handler
-- `server/src/middleware/auth.ts` – JWT verification (`requireAuth`, `requireOrganizer`, `optionalAuth`)
+- `server/src/index.ts`, `server/src/app.ts` – server bootstrap, Express app, Helmet/CORS/JSON-limit middleware, route mounting, error handler
+- `server/src/middleware/` – JWT verification (`auth.ts`) and rate limiters (`rate-limit.ts`)
 - `server/src/routes/` – Express routers with `zod` validation (`auth.ts`, `clubs.ts`, `events.ts`, `me.ts`)
 - `server/src/services/` – business logic & Prisma calls (`auth-service.ts`, `clubs-service.ts`, `events-service.ts`, `registrations-service.ts`, `ai-promo-service.ts`); no Express `req`/`res` objects here
 - `server/src/lib/` – shared helpers (`prisma.ts`, `csv.ts`)
@@ -82,7 +82,9 @@ npm run build             # typecheck + production build for server + client
 - Never read, print, or commit `.env` files or real secrets; update `.env.example` when adding env vars.
 - If a requirement is unclear in `docs/PRD.md`, ask instead of guessing.
 
-## Security rules (expanded in Session 7)
-- Never expose stack traces, raw Prisma errors, or `passwordHash` in any API response; use explicit `select` projections for user records.
-- Require `JWT_SECRET` from environment variables (no hardcoded fallback secret in production) and hash passwords with `bcryptjs` (`>= 10` rounds).
-- Keep `.env`, `server/.env`, and SQLite `*.db` files in `.gitignore`.
+## Security rules (Session 7)
+- **Ownership on event & linked club:** Enforce server-side ownership checks on both the target resource (`event.organizerId === req.user.id`, `club.ownerId === req.user.id`) **and** any linked `clubId` when creating/updating events; return `403` for non-owners.
+- **Validation & parameterized queries only:** Validate every request body and query with `zod` (bounded string lengths, numeric ranges, enums) and query the database exclusively via parameterized Prisma ORM calls—never construct raw SQL strings or use `$queryRawUnsafe`.
+- **HTTP hardening & rate limits:** Keep `helmet()` security headers, strict CORS origin allowlist (`CORS_ORIGIN`), `express.json({ limit: "100kb" })`, and `express-rate-limit` throttling on auth (`/api/auth/login`, `/api/auth/register`) and LLM (`/api/events/:id/ai-promo`) routes.
+- **Zero secrets or stack traces in responses/logs:** Never expose stack traces, raw Prisma/upstream errors, API keys, or `passwordHash` in responses or logs; use explicit `select` projections, require `JWT_SECRET` in production, hash passwords with `bcryptjs` (`>= 10` rounds), and keep `.env`, `server/.env`, and `*.db` in `.gitignore`.
+- **Untrusted text in LLM prompts & exports:** Treat all external/user text inside LLM prompts as untrusted data wrapped in `<event_data>...</event_data>` after stripping control/zero-width characters and delimiter tags; neutralize CSV formula prefixes (`=`, `+`, `-`, `@`, `\t`, `\r`) in exports and never render untrusted HTML via `dangerouslySetInnerHTML`.

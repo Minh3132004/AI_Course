@@ -1,7 +1,8 @@
-import { Router } from "express";
+import { Router, type RequestHandler } from "express";
 import { z } from "zod";
 import { formatAttendeesCsv } from "../lib/csv.js";
 import { optionalAuth, requireAuth, requireOrganizer } from "../middleware/auth.js";
+import { aiPromoLimiter } from "../middleware/rate-limit.js";
 import {
   createEvent,
   deleteEvent,
@@ -158,258 +159,133 @@ const listQuerySchema = z.object({
   status: z.union([eventStatusSchema, z.literal("")]).optional(),
 });
 
-export const eventsRouter = Router();
+export function createEventsRouter(
+  limiter: RequestHandler = aiPromoLimiter,
+): Router {
+  const router = Router();
 
-eventsRouter.get("/", optionalAuth, async (req, res, next) => {
-  try {
-    const parsed = listQuerySchema.safeParse(req.query);
-    if (!parsed.success) {
-      res
-        .status(400)
-        .json({ error: parsed.error.issues[0]?.message ?? "Invalid query parameters" });
-      return;
+  router.get("/", optionalAuth, async (req, res, next) => {
+    try {
+      const parsed = listQuerySchema.safeParse(req.query);
+      if (!parsed.success) {
+        res
+          .status(400)
+          .json({ error: parsed.error.issues[0]?.message ?? "Invalid query parameters" });
+        return;
+      }
+      const events = await listEvents(
+        {
+          club: parsed.data.club || undefined,
+          clubId: parsed.data.clubId || undefined,
+          category: parsed.data.category || undefined,
+          status: parsed.data.status || undefined,
+        },
+        req.user?.id,
+      );
+      res.json(events);
+    } catch (err) {
+      next(err);
     }
-    const events = await listEvents(
-      {
-        club: parsed.data.club || undefined,
-        clubId: parsed.data.clubId || undefined,
-        category: parsed.data.category || undefined,
-        status: parsed.data.status || undefined,
-      },
-      req.user?.id,
-    );
-    res.json(events);
-  } catch (err) {
-    next(err);
-  }
-});
+  });
 
-eventsRouter.get("/:id", optionalAuth, async (req, res, next) => {
-  try {
-    const event = await getEventById(req.params.id, req.user?.id);
-    if (!event) {
-      res.status(404).json({ error: "Event not found" });
-      return;
+  router.get("/:id", optionalAuth, async (req, res, next) => {
+    try {
+      const event = await getEventById(req.params.id, req.user?.id);
+      if (!event) {
+        res.status(404).json({ error: "Event not found" });
+        return;
+      }
+      res.json(event);
+    } catch (err) {
+      next(err);
     }
-    res.json(event);
-  } catch (err) {
-    next(err);
-  }
-});
+  });
 
-eventsRouter.post("/", requireAuth, requireOrganizer, async (req, res, next) => {
-  try {
-    if (!req.user) {
-      res.status(401).json({ error: "Authentication required" });
-      return;
-    }
-
-    const parsed = createEventSchema.safeParse(req.body);
-    if (!parsed.success) {
-      res
-        .status(400)
-        .json({ error: parsed.error.issues[0]?.message ?? "Invalid request body" });
-      return;
-    }
-    const created = await createEvent(parsed.data, req.user.id);
-    res.status(201).json(created);
-  } catch (err) {
-    if (err instanceof EventServiceError) {
-      res.status(err.status).json({ error: err.message });
-      return;
-    }
-    next(err);
-  }
-});
-
-eventsRouter.put("/:id", requireAuth, async (req, res, next) => {
-  try {
-    if (!req.user) {
-      res.status(401).json({ error: "Authentication required" });
-      return;
-    }
-
-    const parsed = updateEventSchema.safeParse(req.body);
-    if (!parsed.success) {
-      res
-        .status(400)
-        .json({ error: parsed.error.issues[0]?.message ?? "Invalid request body" });
-      return;
-    }
-    const updated = await updateEvent(req.params.id, parsed.data, req.user.id);
-    if (!updated) {
-      res.status(404).json({ error: "Event not found" });
-      return;
-    }
-    res.json(updated);
-  } catch (err) {
-    if (err instanceof EventServiceError) {
-      res.status(err.status).json({ error: err.message });
-      return;
-    }
-    next(err);
-  }
-});
-
-eventsRouter.delete("/:id", requireAuth, async (req, res, next) => {
-  try {
-    if (!req.user) {
-      res.status(401).json({ error: "Authentication required" });
-      return;
-    }
-
-    const deleted = await deleteEvent(req.params.id, req.user.id);
-    if (!deleted) {
-      res.status(404).json({ error: "Event not found" });
-      return;
-    }
-    res.status(204).send();
-  } catch (err) {
-    if (err instanceof EventServiceError) {
-      res.status(err.status).json({ error: err.message });
-      return;
-    }
-    next(err);
-  }
-});
-
-eventsRouter.post("/:id/register", requireAuth, async (req, res, next) => {
-  try {
-    if (!req.user) {
-      res.status(401).json({ error: "Authentication required" });
-      return;
-    }
-
-    const registration = await registerForEvent(req.params.id, req.user.id);
-    res.status(201).json(registration);
-  } catch (err) {
-    if (err instanceof ServiceError) {
-      res.status(err.statusCode).json({ error: err.message });
-      return;
-    }
-    next(err);
-  }
-});
-
-eventsRouter.delete("/:id/register", requireAuth, async (req, res, next) => {
-  try {
-    if (!req.user) {
-      res.status(401).json({ error: "Authentication required" });
-      return;
-    }
-
-    const result = await cancelRegistration(req.params.id, req.user.id);
-    res.status(200).json(result);
-  } catch (err) {
-    if (err instanceof ServiceError) {
-      res.status(err.statusCode).json({ error: err.message });
-      return;
-    }
-    next(err);
-  }
-});
-
-eventsRouter.get("/:id/stats", requireAuth, async (req, res, next) => {
-  try {
-    if (!req.user) {
-      res.status(401).json({ error: "Authentication required" });
-      return;
-    }
-
-    const stats = await getEventStats(req.params.id, req.user.id);
-    res.json(stats);
-  } catch (err) {
-    if (err instanceof ServiceError) {
-      res.status(err.statusCode).json({ error: err.message });
-      return;
-    }
-    next(err);
-  }
-});
-
-eventsRouter.get("/:id/registrations", requireAuth, async (req, res, next) => {
-  try {
-    if (!req.user) {
-      res.status(401).json({ error: "Authentication required" });
-      return;
-    }
-
-    const registrations = await listEventRegistrations(req.params.id, req.user.id);
-    res.json(registrations);
-  } catch (err) {
-    if (err instanceof ServiceError) {
-      res.status(err.statusCode).json({ error: err.message });
-      return;
-    }
-    next(err);
-  }
-});
-
-eventsRouter.get("/:id/registrations/export", requireAuth, async (req, res, next) => {
-  try {
-    if (!req.user) {
-      res.status(401).json({ error: "Authentication required" });
-      return;
-    }
-
-    const registrations = await listEventRegistrations(req.params.id, req.user.id);
-    const csv = formatAttendeesCsv(
-      registrations.map((reg) => ({
-        name: reg.user.name,
-        email: reg.user.email,
-        status: reg.status,
-        registeredAt: reg.createdAt,
-      })),
-    );
-    const safeId = req.params.id.replace(/[^a-zA-Z0-9_-]/g, "") || "event";
-    res.setHeader("Content-Type", "text/csv; charset=utf-8");
-    res.setHeader(
-      "Content-Disposition",
-      `attachment; filename="event-${safeId}-attendees.csv"`,
-    );
-    res.status(200).send(csv);
-  } catch (err) {
-    if (err instanceof ServiceError) {
-      res.status(err.statusCode).json({ error: err.message });
-      return;
-    }
-    next(err);
-  }
-});
-
-eventsRouter.patch(
-  "/:id/registrations/:regId/checkin",
-  requireAuth,
-  async (req, res, next) => {
+  router.post("/", requireAuth, requireOrganizer, async (req, res, next) => {
     try {
       if (!req.user) {
         res.status(401).json({ error: "Authentication required" });
         return;
       }
 
-      const parsed = checkInBodySchema.safeParse(req.body ?? {});
+      const parsed = createEventSchema.safeParse(req.body);
       if (!parsed.success) {
         res
           .status(400)
           .json({ error: parsed.error.issues[0]?.message ?? "Invalid request body" });
         return;
       }
+      const created = await createEvent(parsed.data, req.user.id);
+      res.status(201).json(created);
+    } catch (err) {
+      if (err instanceof EventServiceError) {
+        res.status(err.status).json({ error: err.message });
+        return;
+      }
+      next(err);
+    }
+  });
 
-      const desiredStatus =
-        parsed.data?.status ??
-        (parsed.data?.checkedIn !== undefined
-          ? parsed.data.checkedIn
-            ? "CHECKED_IN"
-            : "REGISTERED"
-          : undefined);
+  router.put("/:id", requireAuth, async (req, res, next) => {
+    try {
+      if (!req.user) {
+        res.status(401).json({ error: "Authentication required" });
+        return;
+      }
 
-      const updated = await toggleCheckIn(
-        req.params.id,
-        req.params.regId,
-        req.user.id,
-        desiredStatus,
-      );
+      const parsed = updateEventSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res
+          .status(400)
+          .json({ error: parsed.error.issues[0]?.message ?? "Invalid request body" });
+        return;
+      }
+      const updated = await updateEvent(req.params.id, parsed.data, req.user.id);
+      if (!updated) {
+        res.status(404).json({ error: "Event not found" });
+        return;
+      }
       res.json(updated);
+    } catch (err) {
+      if (err instanceof EventServiceError) {
+        res.status(err.status).json({ error: err.message });
+        return;
+      }
+      next(err);
+    }
+  });
+
+  router.delete("/:id", requireAuth, async (req, res, next) => {
+    try {
+      if (!req.user) {
+        res.status(401).json({ error: "Authentication required" });
+        return;
+      }
+
+      const deleted = await deleteEvent(req.params.id, req.user.id);
+      if (!deleted) {
+        res.status(404).json({ error: "Event not found" });
+        return;
+      }
+      res.status(204).send();
+    } catch (err) {
+      if (err instanceof EventServiceError) {
+        res.status(err.status).json({ error: err.message });
+        return;
+      }
+      next(err);
+    }
+  });
+
+  router.post("/:id/register", requireAuth, async (req, res, next) => {
+    try {
+      if (!req.user) {
+        res.status(401).json({ error: "Authentication required" });
+        return;
+      }
+
+      const registration = await registerForEvent(req.params.id, req.user.id);
+      res.status(201).json(registration);
     } catch (err) {
       if (err instanceof ServiceError) {
         res.status(err.statusCode).json({ error: err.message });
@@ -417,61 +293,194 @@ eventsRouter.patch(
       }
       next(err);
     }
-  },
-);
+  });
 
-eventsRouter.post("/:id/ai-promo", requireAuth, async (req, res, next) => {
-  try {
-    if (!req.user) {
-      res.status(401).json({ error: "Authentication required" });
-      return;
-    }
+  router.delete("/:id/register", requireAuth, async (req, res, next) => {
+    try {
+      if (!req.user) {
+        res.status(401).json({ error: "Authentication required" });
+        return;
+      }
 
-    const parsed = generatePromoBodySchema.safeParse(req.body ?? {});
-    if (!parsed.success) {
-      res
-        .status(400)
-        .json({ error: parsed.error.issues[0]?.message ?? "Invalid request body" });
-      return;
+      const result = await cancelRegistration(req.params.id, req.user.id);
+      res.status(200).json(result);
+    } catch (err) {
+      if (err instanceof ServiceError) {
+        res.status(err.statusCode).json({ error: err.message });
+        return;
+      }
+      next(err);
     }
+  });
 
-    const promo = await generateEventPromo(
-      req.params.id,
-      req.user.id,
-      parsed.data?.tone ?? "energetic",
-    );
-    res.status(200).json(promo);
-  } catch (err) {
-    if (err instanceof ServiceError) {
-      res.status(err.statusCode).json({ error: err.message });
-      return;
-    }
-    next(err);
-  }
-});
+  router.get("/:id/stats", requireAuth, async (req, res, next) => {
+    try {
+      if (!req.user) {
+        res.status(401).json({ error: "Authentication required" });
+        return;
+      }
 
-eventsRouter.put("/:id/ai-promo", requireAuth, async (req, res, next) => {
-  try {
-    if (!req.user) {
-      res.status(401).json({ error: "Authentication required" });
-      return;
+      const stats = await getEventStats(req.params.id, req.user.id);
+      res.json(stats);
+    } catch (err) {
+      if (err instanceof ServiceError) {
+        res.status(err.statusCode).json({ error: err.message });
+        return;
+      }
+      next(err);
     }
+  });
 
-    const parsed = updatePromoBodySchema.safeParse(req.body);
-    if (!parsed.success) {
-      res
-        .status(400)
-        .json({ error: parsed.error.issues[0]?.message ?? "Invalid request body" });
-      return;
-    }
+  router.get("/:id/registrations", requireAuth, async (req, res, next) => {
+    try {
+      if (!req.user) {
+        res.status(401).json({ error: "Authentication required" });
+        return;
+      }
 
-    const updated = await updateEventPromo(req.params.id, req.user.id, parsed.data);
-    res.status(200).json(updated);
-  } catch (err) {
-    if (err instanceof ServiceError) {
-      res.status(err.statusCode).json({ error: err.message });
-      return;
+      const registrations = await listEventRegistrations(req.params.id, req.user.id);
+      res.json(registrations);
+    } catch (err) {
+      if (err instanceof ServiceError) {
+        res.status(err.statusCode).json({ error: err.message });
+        return;
+      }
+      next(err);
     }
-    next(err);
-  }
-});
+  });
+
+  router.get("/:id/registrations/export", requireAuth, async (req, res, next) => {
+    try {
+      if (!req.user) {
+        res.status(401).json({ error: "Authentication required" });
+        return;
+      }
+
+      const registrations = await listEventRegistrations(req.params.id, req.user.id);
+      const csv = formatAttendeesCsv(
+        registrations.map((reg) => ({
+          name: reg.user.name,
+          email: reg.user.email,
+          status: reg.status,
+          registeredAt: reg.createdAt,
+        })),
+      );
+      const safeId = req.params.id.replace(/[^a-zA-Z0-9_-]/g, "") || "event";
+      res.setHeader("Content-Type", "text/csv; charset=utf-8");
+      res.setHeader(
+        "Content-Disposition",
+        `attachment; filename="event-${safeId}-attendees.csv"`,
+      );
+      res.status(200).send(csv);
+    } catch (err) {
+      if (err instanceof ServiceError) {
+        res.status(err.statusCode).json({ error: err.message });
+        return;
+      }
+      next(err);
+    }
+  });
+
+  router.patch(
+    "/:id/registrations/:regId/checkin",
+    requireAuth,
+    async (req, res, next) => {
+      try {
+        if (!req.user) {
+          res.status(401).json({ error: "Authentication required" });
+          return;
+        }
+
+        const parsed = checkInBodySchema.safeParse(req.body ?? {});
+        if (!parsed.success) {
+          res
+            .status(400)
+            .json({ error: parsed.error.issues[0]?.message ?? "Invalid request body" });
+          return;
+        }
+
+        const desiredStatus =
+          parsed.data?.status ??
+          (parsed.data?.checkedIn !== undefined
+            ? parsed.data.checkedIn
+              ? "CHECKED_IN"
+              : "REGISTERED"
+            : undefined);
+
+        const updated = await toggleCheckIn(
+          req.params.id,
+          req.params.regId,
+          req.user.id,
+          desiredStatus,
+        );
+        res.json(updated);
+      } catch (err) {
+        if (err instanceof ServiceError) {
+          res.status(err.statusCode).json({ error: err.message });
+          return;
+        }
+        next(err);
+      }
+    },
+  );
+
+  router.post("/:id/ai-promo", requireAuth, limiter, async (req, res, next) => {
+    try {
+      if (!req.user) {
+        res.status(401).json({ error: "Authentication required" });
+        return;
+      }
+
+      const parsed = generatePromoBodySchema.safeParse(req.body ?? {});
+      if (!parsed.success) {
+        res
+          .status(400)
+          .json({ error: parsed.error.issues[0]?.message ?? "Invalid request body" });
+        return;
+      }
+
+      const promo = await generateEventPromo(
+        req.params.id,
+        req.user.id,
+        parsed.data?.tone ?? "energetic",
+      );
+      res.status(200).json(promo);
+    } catch (err) {
+      if (err instanceof ServiceError) {
+        res.status(err.statusCode).json({ error: err.message });
+        return;
+      }
+      next(err);
+    }
+  });
+
+  router.put("/:id/ai-promo", requireAuth, async (req, res, next) => {
+    try {
+      if (!req.user) {
+        res.status(401).json({ error: "Authentication required" });
+        return;
+      }
+
+      const parsed = updatePromoBodySchema.safeParse(req.body);
+      if (!parsed.success) {
+        res
+          .status(400)
+          .json({ error: parsed.error.issues[0]?.message ?? "Invalid request body" });
+        return;
+      }
+
+      const updated = await updateEventPromo(req.params.id, req.user.id, parsed.data);
+      res.status(200).json(updated);
+    } catch (err) {
+      if (err instanceof ServiceError) {
+        res.status(err.statusCode).json({ error: err.message });
+        return;
+      }
+      next(err);
+    }
+  });
+
+  return router;
+}
+
+export const eventsRouter = createEventsRouter();

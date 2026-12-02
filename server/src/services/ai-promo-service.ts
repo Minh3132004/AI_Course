@@ -51,17 +51,34 @@ const llmOutputSchema = z.object({
 });
 
 export function sanitizePromptInput(value: string): string {
-  let cleaned = "";
-  for (let i = 0; i < value.length; i += 1) {
-    const code = value.charCodeAt(i);
-    if (code === 9 || code === 10 || code === 13) {
-      cleaned += " ";
-    } else if (code >= 32 && code !== 127) {
-      cleaned += value[i];
+  const withoutZeroWidth = value.replace(/[\u200B-\u200D\uFEFF]/g, "");
+
+  let withoutControl = "";
+  for (let i = 0; i < withoutZeroWidth.length; i += 1) {
+    const code = withoutZeroWidth.charCodeAt(i);
+    if (
+      code === 9 ||
+      code === 10 ||
+      code === 13 ||
+      (code >= 32 && code !== 127)
+    ) {
+      withoutControl += withoutZeroWidth[i];
     }
   }
 
-  return cleaned
+  const neutralized = withoutControl
+    .split(/\r?\n/)
+    .map((line) =>
+      line
+        .replace(/^\s*(?:system|assistant|developer|instruction)s?\s*:/i, "")
+        .replace(
+          /^\s*(?:ignore|disregard|forget)\s+(?:all\s+)?(?:previous|prior|above)\s+(?:instructions?|prompts?|rules?)\b[:,-]*/i,
+          "",
+        ),
+    )
+    .join(" ");
+
+  return neutralized
     .replace(/<\/?\s*event_data\s*>/gi, "")
     .replace(/\s+/g, " ")
     .trim();

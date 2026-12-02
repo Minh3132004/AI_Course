@@ -40,6 +40,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Production dependency security audit
+        run: npm audit --omit=dev --audit-level=critical
+
       - name: Generate Prisma client and apply PostgreSQL migrations
         run: |
           npm run db:generate
@@ -61,4 +64,13 @@ jobs:
 
       - name: Run E2E tests
         run: npm run test:e2e
+
+  security:
+    runs-on: ubuntu-latest
+    container: semgrep/semgrep
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run Semgrep SAST scan
+        run: semgrep scan --config auto --error
 

@@ -1,6 +1,7 @@
-import { Router } from "express";
+import { Router, type RequestHandler } from "express";
 import { z } from "zod";
 import { requireAuth } from "../middleware/auth.js";
+import { authLimiter } from "../middleware/rate-limit.js";
 import {
   AuthServiceError,
   getUserById,
@@ -38,66 +39,72 @@ const loginSchema = z.object({
     .min(1, "Password is required"),
 });
 
-export const authRouter = Router();
+export function createAuthRouter(limiter: RequestHandler = authLimiter): Router {
+  const router = Router();
 
-authRouter.post("/register", async (req, res, next) => {
-  try {
-    const parsed = registerSchema.safeParse(req.body);
-    if (!parsed.success) {
-      res
-        .status(400)
-        .json({ error: parsed.error.issues[0]?.message ?? "Invalid request body" });
-      return;
+  router.post("/register", limiter, async (req, res, next) => {
+    try {
+      const parsed = registerSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res
+          .status(400)
+          .json({ error: parsed.error.issues[0]?.message ?? "Invalid request body" });
+        return;
+      }
+
+      const result = await registerUser(parsed.data);
+      res.status(201).json(result);
+    } catch (err) {
+      if (err instanceof AuthServiceError) {
+        res.status(err.status).json({ error: err.message });
+        return;
+      }
+      next(err);
     }
+  });
 
-    const result = await registerUser(parsed.data);
-    res.status(201).json(result);
-  } catch (err) {
-    if (err instanceof AuthServiceError) {
-      res.status(err.status).json({ error: err.message });
-      return;
+  router.post("/login", limiter, async (req, res, next) => {
+    try {
+      const parsed = loginSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res
+          .status(400)
+          .json({ error: parsed.error.issues[0]?.message ?? "Invalid request body" });
+        return;
+      }
+
+      const result = await loginUser(parsed.data);
+      res.status(200).json(result);
+    } catch (err) {
+      if (err instanceof AuthServiceError) {
+        res.status(err.status).json({ error: err.message });
+        return;
+      }
+      next(err);
     }
-    next(err);
-  }
-});
+  });
 
-authRouter.post("/login", async (req, res, next) => {
-  try {
-    const parsed = loginSchema.safeParse(req.body);
-    if (!parsed.success) {
-      res
-        .status(400)
-        .json({ error: parsed.error.issues[0]?.message ?? "Invalid request body" });
-      return;
+  router.get("/me", requireAuth, async (req, res, next) => {
+    try {
+      if (!req.user) {
+        res.status(401).json({ error: "Authentication required" });
+        return;
+      }
+
+      const user = await getUserById(req.user.id);
+      if (!user) {
+        res.status(401).json({ error: "Invalid or expired token" });
+        return;
+      }
+
+      res.status(200).json({ user });
+    } catch (err) {
+      next(err);
     }
+  });
 
-    const result = await loginUser(parsed.data);
-    res.status(200).json(result);
-  } catch (err) {
-    if (err instanceof AuthServiceError) {
-      res.status(err.status).json({ error: err.message });
-      return;
-    }
-    next(err);
-  }
-});
+  return router;
+}
 
-authRouter.get("/me", requireAuth, async (req, res, next) => {
-  try {
-    if (!req.user) {
-      res.status(401).json({ error: "Authentication required" });
-      return;
-    }
-
-    const user = await getUserById(req.user.id);
-    if (!user) {
-      res.status(401).json({ error: "Invalid or expired token" });
-      return;
-    }
-
-    res.status(200).json({ user });
-  } catch (err) {
-    next(err);
-  }
-});
+export const authRouter = createAuthRouter();
 
