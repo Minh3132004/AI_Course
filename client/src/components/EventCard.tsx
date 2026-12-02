@@ -82,6 +82,8 @@ export function EventCard({
         <img
           src={coverUrl}
           alt={event.title}
+          width={640}
+          height={360}
           className="event-card-img"
           loading="lazy"
         />

@@ -602,17 +602,21 @@ export function EventsPage() {
             )}
 
             <section className="panel filter-bar" aria-label="Filter club events">
-              <label className="field">
+              <label className="field" htmlFor="filter-club">
                 <span>Filter by club</span>
                 <input
+                  id="filter-club"
+                  name="clubFilter"
                   value={clubFilter}
                   onChange={(e) => setClubFilter(e.target.value)}
                   placeholder="e.g. F-Code"
                 />
               </label>
-              <label className="field">
+              <label className="field" htmlFor="filter-category">
                 <span>Category</span>
                 <select
+                  id="filter-category"
+                  name="categoryFilter"
                   value={categoryFilter}
                   onChange={(e) => setCategoryFilter(e.target.value as EventCategory | "")}
                 >
@@ -623,9 +627,11 @@ export function EventsPage() {
                   <option value="SOCIAL">SOCIAL</option>
                 </select>
               </label>
-              <label className="field">
+              <label className="field" htmlFor="filter-status">
                 <span>Status</span>
                 <select
+                  id="filter-status"
+                  name="statusFilter"
                   value={statusFilter}
                   onChange={(e) => setStatusFilter(e.target.value as EventStatus | "")}
                 >

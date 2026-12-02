@@ -480,6 +480,8 @@ export function ClubSection({
                       <img
                         src={preset.url}
                         alt={preset.label}
+                        width={160}
+                        height={90}
                         className="media-preset-thumb"
                         loading="lazy"
                       />
@@ -599,6 +601,8 @@ export function ClubSection({
                   <img
                     src={bannerUrl}
                     alt={club.name}
+                    width={640}
+                    height={360}
                     className="club-card-img"
                     loading="lazy"
                   />

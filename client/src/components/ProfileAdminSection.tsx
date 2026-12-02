@@ -343,6 +343,16 @@ export function ProfileAdminSection({
 
         <div className="profile-side-stack">
           <form className="panel profile-form" onSubmit={handleChangePassword} noValidate>
+            <input
+              type="text"
+              name="username"
+              autoComplete="username"
+              value={currentUser.email}
+              readOnly
+              className="sr-only"
+              tabIndex={-1}
+              aria-hidden="true"
+            />
             <div className="form-header">
               <h2>Change Password</h2>
             </div>
