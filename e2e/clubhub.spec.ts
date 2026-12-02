@@ -49,7 +49,7 @@ test("organizer creates an event, student registers, verifies My Tickets, and ca
   });
   await expect(eventCard).toBeVisible();
   await expect(eventCard.getByText(clubName)).toBeVisible();
-  await expect(eventCard.getByText("WORKSHOP")).toBeVisible();
+  await expect(eventCard.getByText("WORKSHOP", { exact: true })).toBeVisible();
   await expect(
     eventCard.getByRole("progressbar", { name: `Seat usage for ${eventTitle}` }),
   ).toHaveAttribute("aria-valuenow", "0");
