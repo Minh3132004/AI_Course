@@ -36,7 +36,7 @@ test("organizer creates an event, student registers, verifies My Tickets, and ca
   // 3. Create an Event
   await expect(page.getByRole("heading", { name: "Create club event" })).toBeVisible();
   await page.getByLabel("Club name *").fill(clubName);
-  await page.getByLabel("Category *", { exact: true }).selectOption("WORKSHOP");
+  await page.getByRole("combobox", { name: /Category \*/i }).selectOption("WORKSHOP");
   await page.getByLabel("Event title *").fill(eventTitle);
   await page.getByLabel("Venue / Link *").fill("Gamma Hall 301");
   await page.getByLabel(/Capacity/i).fill("30");
@@ -49,7 +49,7 @@ test("organizer creates an event, student registers, verifies My Tickets, and ca
   });
   await expect(eventCard).toBeVisible();
   await expect(eventCard.getByText(clubName)).toBeVisible();
-  await expect(eventCard.getByText("WORKSHOP")).toBeVisible();
+  await expect(eventCard.getByText("WORKSHOP", { exact: true })).toBeVisible();
   await expect(
     eventCard.getByRole("progressbar", { name: `Seat usage for ${eventTitle}` }),
   ).toHaveAttribute("aria-valuenow", "0");

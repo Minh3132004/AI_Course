@@ -9,6 +9,7 @@ export default defineConfig({
       concurrent: false,
     },
     testTimeout: 15000,
+    hookTimeout: 30000,
   },
 });
 

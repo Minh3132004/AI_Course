@@ -17,6 +17,21 @@
   3. Kept scope tight: rejected the agent's unsolicited suggestion to add a "Forgot Password" email flow because it is outside v1 PRD scope.
 - **What I learned:** Referencing exact user-story IDs and HTTP status codes from `docs/PRD.md` in prompts prevents most spec drift, but checking every Given/When/Then path manually is still essential to catch subtle UI/API mismatches.
 
+## Session 5
+
+### 2026-12-02 – Session 5: US-05 AI Promo & Organizer Checklist acceptance criteria and Playwright MCP verification
+- **Goal:** Translate US-05 (*AI Event Promo & Organizer Checklist Generator*) in `docs/PRD.md` into testable client/server acceptance criteria, connect the project-scoped Playwright MCP server (`.mcp.json`), and interactively verify the end-to-end organizer flow in a real browser.
+- **Key prompt(s):**
+  > "Check US-05 in `docs/PRD.md`. Ensure the AI Promo & Checklist endpoint enforces organizer ownership (`403`), requires `description.length >= 20` (`400`), saves structured promo post + checklist JSON to `Event.aiPromoJson`, supports editable preview persistence, and returns HTTP `502` with `{ \"error\": \"AI assistant is temporarily unavailable\" }` without altering existing event data when the LLM fails or times out."
+  > "Using the Playwright MCP tools from `.mcp.json`, open `http://localhost:5173`, sign in as an organizer, create a published event with a `>= 20`-character description, click Generate Promo & Checklist, verify the editable preview updates and persists after reload, check mobile `375px` layout, and take a screenshot."
+- **What the agent did:** Configured `.mcp.json` with the official `@playwright/mcp@latest` server, verified the US-05 API contract and editable promo/checklist UI against `docs/PRD.md`, and drove a live Chromium session via Playwright MCP against `http://localhost:5173` to walk through organizer login, event creation, AI Promo generation, inline editing, reload persistence, and error-banner rendering on simulated `502` upstream failures.
+- **What I checked:** Confirmed `/mcp` listed `playwright` as connected, inspected Playwright MCP's accessibility snapshots and console/network logs during the live walkthrough, tested both a short (`< 20` chars) description (`400` inline validation) and a valid (`>= 20` chars) description, verified reload persistence of edited promo text and checklist items, and verified the `375px` mobile viewport had no horizontal overflow.
+- **What was wrong / what I changed:**
+  1. In the first UI draft tested via Playwright MCP, clicking "Generate Promo & Checklist" did not disable the button while the request was in flight, allowing double-clicks to fire duplicate LLM calls, and the edit textarea lacked an accessible `<label>` (`getByLabel` failed in the accessibility snapshot). I required a loading/disabled state and proper label bindings so both keyboard users and Playwright E2E specs can interact with the panel cleanly.
+  2. When testing the upstream LLM failure path, the initial UI cleared previously saved promo text on a `502` error instead of preserving existing event data as required by US-05. I updated the state handler so a `502` displays `"AI assistant is temporarily unavailable"` while keeping the existing saved promo/checklist intact.
+  3. Documented the Playwright MCP setup, before/after timing, and `localhost`-only safety rules in `docs/automations.md`.
+- **What I learned:** Connecting Playwright MCP turns acceptance testing from manual click-throughs into an interactive browser loop where accessibility tree issues and real loading/error state bugs show up immediately—things unit tests in jsdom rarely catch.
+
 ---
 
 ## Final reflection (Session 10)
