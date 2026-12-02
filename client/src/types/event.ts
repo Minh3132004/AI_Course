@@ -1,6 +1,6 @@
 export type EventCategory = "WORKSHOP" | "TALKSHOW" | "COMPETITION" | "SOCIAL";
 export type EventStatus = "DRAFT" | "PUBLISHED" | "FULL" | "CLOSED" | "COMPLETED";
-export type RegistrationStatus = "REGISTERED" | "CHECKED_IN";
+export type RegistrationStatus = "REGISTERED" | "CHECKED_IN" | "WAITLIST";
 export type PromoTone = "energetic" | "professional" | "casual";
 export type AiPromoProvider = "anthropic" | "openai" | "local-template";
 
@@ -51,7 +51,9 @@ export interface ClubEvent {
     registrations: number;
   };
   registeredCount?: number;
+  waitlistCount?: number;
   isRegistered?: boolean;
+  isBookmarked?: boolean;
   myRegistrationStatus?: RegistrationStatus | null;
   createdAt: string;
   updatedAt: string;
@@ -81,6 +83,7 @@ export interface EventRegistrationItem {
   eventId: string;
   userId: string;
   status: RegistrationStatus;
+  ticketCode?: string;
   createdAt: string;
   user: RegistrationUser;
 }
@@ -90,6 +93,7 @@ export interface MyRegistrationItem {
   eventId: string;
   userId: string;
   status: RegistrationStatus;
+  ticketCode?: string;
   createdAt: string;
   event: ClubEvent;
 }

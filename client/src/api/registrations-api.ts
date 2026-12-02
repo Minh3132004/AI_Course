@@ -13,13 +13,39 @@ type MyRegistrationsResponse =
   | MyRegistrationItem[]
   | { registrations: MyRegistrationItem[] };
 
-export async function registerForEvent(eventId: string): Promise<EventRegistrationItem> {
-  return apiFetch<EventRegistrationItem>(
+type RegistrationEnvelope =
+  | EventRegistrationItem
+  | { registration: EventRegistrationItem };
+
+export async function registerForEvent(
+  eventId: string,
+  options?: { joinWaitlist?: boolean },
+): Promise<EventRegistrationItem> {
+  const init: RequestInit = {
+    method: "POST",
+  };
+  if (options?.joinWaitlist !== undefined) {
+    init.body = JSON.stringify({ joinWaitlist: options.joinWaitlist });
+  }
+  const data = await apiFetch<RegistrationEnvelope>(
     `/api/events/${encodeURIComponent(eventId)}/register`,
+    init,
+  );
+  return "registration" in data ? data.registration : data;
+}
+
+export async function checkInByQrCode(
+  eventId: string,
+  ticketCode: string,
+): Promise<EventRegistrationItem> {
+  const data = await apiFetch<RegistrationEnvelope>(
+    `/api/events/${encodeURIComponent(eventId)}/checkin-qr`,
     {
       method: "POST",
+      body: JSON.stringify({ ticketCode: ticketCode.trim() }),
     },
   );
+  return "registration" in data ? data.registration : data;
 }
 
 export async function cancelRegistration(eventId: string): Promise<void> {

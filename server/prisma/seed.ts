@@ -4,6 +4,7 @@ import { prisma } from "../src/lib/prisma.js";
 
 const BCRYPT_SALT_ROUNDS = 10;
 const DEMO_PASSWORD = process.env.SEED_DEMO_PASSWORD || "ClubHubDemo123!";
+const ADMIN_PASSWORD = process.env.SEED_ADMIN_PASSWORD || "Admin123!";
 
 function daysFromNow(days: number, hourUtc = 2): Date {
   const date = new Date();
@@ -13,19 +14,50 @@ function daysFromNow(days: number, hourUtc = 2): Date {
 }
 
 async function main(): Promise<void> {
-  const passwordHash = await bcrypt.hash(DEMO_PASSWORD, BCRYPT_SALT_ROUNDS);
+  const [passwordHash, adminPasswordHash] = await Promise.all([
+    bcrypt.hash(DEMO_PASSWORD, BCRYPT_SALT_ROUNDS),
+    bcrypt.hash(ADMIN_PASSWORD, BCRYPT_SALT_ROUNDS),
+  ]);
+
+  const adminUser = await prisma.user.upsert({
+    where: { email: "admin@fpt.edu.vn" },
+    update: {
+      name: "ClubHub Campus Admin",
+      role: "ADMIN",
+      studentId: "DE180352",
+      major: "Software Engineering",
+      bio: "Campus student affairs and club platform administrator.",
+      isActive: true,
+    },
+    create: {
+      email: "admin@fpt.edu.vn",
+      passwordHash: adminPasswordHash,
+      name: "ClubHub Campus Admin",
+      role: "ADMIN",
+      studentId: "DE180352",
+      major: "Software Engineering",
+      bio: "Campus student affairs and club platform administrator.",
+      isActive: true,
+    },
+  });
 
   const organizer = await prisma.user.upsert({
     where: { email: "organizer.demo@clubhub.local" },
     update: {
       name: "Campus Organizer Demo",
       role: "ORGANIZER",
+      studentId: "SE180101",
+      major: "Software Engineering",
+      bio: "Lead organizer coordinating campus tech workshops and club events.",
     },
     create: {
       email: "organizer.demo@clubhub.local",
       passwordHash,
       name: "Campus Organizer Demo",
       role: "ORGANIZER",
+      studentId: "SE180101",
+      major: "Software Engineering",
+      bio: "Lead organizer coordinating campus tech workshops and club events.",
     },
   });
 
@@ -34,12 +66,18 @@ async function main(): Promise<void> {
     update: {
       name: "Student Member Alpha",
       role: "MEMBER",
+      studentId: "SE180205",
+      major: "Artificial Intelligence",
+      bio: "Interested in backend systems, AI engineering, and hackathons.",
     },
     create: {
       email: "student1.demo@clubhub.local",
       passwordHash,
       name: "Student Member Alpha",
       role: "MEMBER",
+      studentId: "SE180205",
+      major: "Artificial Intelligence",
+      bio: "Interested in backend systems, AI engineering, and hackathons.",
     },
   });
 
@@ -48,12 +86,18 @@ async function main(): Promise<void> {
     update: {
       name: "Student Member Beta",
       role: "MEMBER",
+      studentId: "GD180312",
+      major: "Graphic Design",
+      bio: "Creative media enthusiast focused on campus photography and visual design.",
     },
     create: {
       email: "student2.demo@clubhub.local",
       passwordHash,
       name: "Student Member Beta",
       role: "MEMBER",
+      studentId: "GD180312",
+      major: "Graphic Design",
+      bio: "Creative media enthusiast focused on campus photography and visual design.",
     },
   });
 
@@ -61,24 +105,28 @@ async function main(): Promise<void> {
     {
       name: "F-Code",
       code: "FCODE",
+      category: "TECH",
       description:
         "FPT University software engineering, algorithms, and competitive programming club.",
     },
     {
       name: "JS Club",
       code: "JSCLUB",
+      category: "TECH",
       description:
         "Japanese Software Engineers community running web engineering workshops and tech talks.",
     },
     {
       name: "F-Media",
       code: "FMEDIA",
+      category: "MEDIA",
       description:
         "Campus creative media club specializing in photography, video production, and design.",
     },
     {
       name: "DSC",
       code: "DSC",
+      category: "TECH",
       description:
         "Developer Student Club exploring cloud architecture, applied AI tooling, and open source.",
     },
@@ -91,11 +139,13 @@ async function main(): Promise<void> {
       where: { name: spec.name },
       update: {
         code: spec.code,
+        category: spec.category,
         description: spec.description,
       },
       create: {
         name: spec.name,
         code: spec.code,
+        category: spec.category,
         description: spec.description,
         ownerId: organizer.id,
       },
@@ -254,13 +304,184 @@ async function main(): Promise<void> {
     });
   }
 
+  const announcementSpecs = [
+    {
+      id: "seed-announcement-fcode-1",
+      clubId: fcode.id,
+      authorId: organizer.id,
+      title: "Spring Semester Backend Study Group Schedule",
+      content:
+        "Weekly TypeScript and PostgreSQL mentoring sessions start this Saturday at Alpha Room 302. Bring your laptop with Node 20+ installed.",
+      pinned: true,
+    },
+    {
+      id: "seed-announcement-dsc-1",
+      clubId: dsc.id,
+      authorId: organizer.id,
+      title: "Cloud & AI Hackathon Team Registration Open",
+      content:
+        "Form teams of 3 to 4 students before the kickoff checkpoint. Mentors from local tech teams will review architecture proposals on-site.",
+      pinned: false,
+    },
+  ] as const;
+
+  for (const announcement of announcementSpecs) {
+    await prisma.clubAnnouncement.upsert({
+      where: { id: announcement.id },
+      update: {
+        clubId: announcement.clubId,
+        authorId: announcement.authorId,
+        title: announcement.title,
+        content: announcement.content,
+        pinned: announcement.pinned,
+      },
+      create: {
+        id: announcement.id,
+        clubId: announcement.clubId,
+        authorId: announcement.authorId,
+        title: announcement.title,
+        content: announcement.content,
+        pinned: announcement.pinned,
+      },
+    });
+  }
+
+  const commentSpecs = [
+    {
+      id: "seed-comment-1",
+      eventId: "seed-event-fcode-ts-backend",
+      userId: studentOne.id,
+      content:
+        "Do we need Docker running locally before the workshop, or will SQLite fallback work for the exercises?",
+    },
+    {
+      id: "seed-comment-2",
+      eventId: "seed-event-fcode-ts-backend",
+      userId: organizer.id,
+      content:
+        "Both work! We recommend Docker for PostgreSQL 16, and we also provide the SQLite test setup if you are on a lightweight laptop.",
+    },
+  ] as const;
+
+  for (const comment of commentSpecs) {
+    await prisma.eventComment.upsert({
+      where: { id: comment.id },
+      update: {
+        eventId: comment.eventId,
+        userId: comment.userId,
+        content: comment.content,
+      },
+      create: {
+        id: comment.id,
+        eventId: comment.eventId,
+        userId: comment.userId,
+        content: comment.content,
+      },
+    });
+  }
+
+  const feedbackSpecs = [
+    {
+      eventId: "seed-event-fcode-ts-backend",
+      userId: studentOne.id,
+      rating: 5,
+      comment:
+        "Super practical Prisma and zod walkthrough — the live testing exercises made backend patterns click immediately.",
+    },
+    {
+      eventId: "seed-event-fcode-ts-backend",
+      userId: studentTwo.id,
+      rating: 4,
+      comment:
+        "Great pacing and helpful mentors. Would love 15 extra minutes for Q&A at the end.",
+    },
+    {
+      eventId: "seed-event-fmedia-visual-lab",
+      userId: adminUser.id,
+      rating: 5,
+      comment:
+        "Well-organized lighting clinic with clear demonstrations for campus event coverage.",
+    },
+  ] as const;
+
+  for (const feedback of feedbackSpecs) {
+    await prisma.eventFeedback.upsert({
+      where: {
+        eventId_userId: {
+          eventId: feedback.eventId,
+          userId: feedback.userId,
+        },
+      },
+      update: {
+        rating: feedback.rating,
+        comment: feedback.comment,
+      },
+      create: {
+        eventId: feedback.eventId,
+        userId: feedback.userId,
+        rating: feedback.rating,
+        comment: feedback.comment,
+      },
+    });
+  }
+
+  const notificationSpecs = [
+    {
+      id: "seed-notification-welcome-1",
+      userId: studentOne.id,
+      type: "WELCOME",
+      title: "Welcome to ClubHub!",
+      message:
+        "Explore upcoming FPT campus workshops, bookmark favorite sessions, and track your event tickets in one place.",
+      link: "/events",
+      read: false,
+    },
+    {
+      id: "seed-notification-welcome-2",
+      userId: studentTwo.id,
+      type: "WELCOME",
+      title: "Welcome to ClubHub!",
+      message:
+        "You are registered for upcoming F-Code and F-Media sessions. Check your notifications for organizer updates.",
+      link: "/events/seed-event-fmedia-visual-lab",
+      read: false,
+    },
+  ] as const;
+
+  for (const notification of notificationSpecs) {
+    await prisma.notification.upsert({
+      where: { id: notification.id },
+      update: {
+        userId: notification.userId,
+        type: notification.type,
+        title: notification.title,
+        message: notification.message,
+        link: notification.link,
+        read: notification.read,
+      },
+      create: {
+        id: notification.id,
+        userId: notification.userId,
+        type: notification.type,
+        title: notification.title,
+        message: notification.message,
+        link: notification.link,
+        read: notification.read,
+      },
+    });
+  }
+
   console.log(
     JSON.stringify({
       seeded: true,
-      users: 3,
+      users: 4,
       clubs: clubSpecs.length,
       events: eventSpecs.length,
       registrations: registrationSpecs.length,
+      announcements: announcementSpecs.length,
+      comments: commentSpecs.length,
+      feedbacks: feedbackSpecs.length,
+      notifications: notificationSpecs.length,
     }),
   );
 }

@@ -8,32 +8,52 @@ datasource db {
 }
 
 model User {
-  id            String              @id @default(cuid())
-  email         String              @unique
-  passwordHash  String
-  name          String
-  role          String              @default("MEMBER")
-  createdAt     DateTime            @default(now())
-  clubs         Club[]
-  events        Event[]
-  registrations EventRegistration[]
+  id                     String              @id @default(cuid())
+  email                  String              @unique
+  passwordHash           String
+  name                   String
+  role                   String              @default("MEMBER")
+  studentId              String?
+  major                  String?
+  bio                    String              @default("")
+  isActive               Boolean             @default(true)
+  organizerRequestStatus String              @default("NONE")
+  createdAt              DateTime            @default(now())
+  clubs                  Club[]
+  events                 Event[]
+  registrations          EventRegistration[]
+  clubMemberships        ClubMembership[]
+  clubAnnouncements      ClubAnnouncement[]
+  clubFollows            ClubFollow[]
+  eventBookmarks         EventBookmark[]
+  eventComments          EventComment[]
+  eventFeedbacks         EventFeedback[]
+  notifications          Notification[]
 }
 
 model Club {
-  id          String   @id @default(cuid())
-  name        String   @unique
-  code        String   @default("")
-  description String   @default("")
-  ownerId     String
-  owner       User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  events      Event[]
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id            String             @id @default(cuid())
+  name          String             @unique
+  code          String             @unique
+  category      String             @default("TECH")
+  description   String             @default("")
+  ownerId       String
+  owner         User               @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  events        Event[]
+  memberships   ClubMembership[]
+  announcements ClubAnnouncement[]
+  follows       ClubFollow[]
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
 }
 
 model Event {
   id            String              @id @default(cuid())
   clubName      String
+  clubId        String?
+  club          Club?               @relation(fields: [clubId], references: [id], onDelete: SetNull)
+  organizerId   String?
+  organizer     User?               @relation(fields: [organizerId], references: [id], onDelete: SetNull)
   title         String
   category      String              @default("WORKSHOP")
   location      String
@@ -42,23 +62,106 @@ model Event {
   status        String              @default("PUBLISHED")
   description   String              @default("")
   aiPromoJson   String?
-  clubId        String?
-  club          Club?               @relation(fields: [clubId], references: [id], onDelete: SetNull)
-  organizerId   String?
-  organizer     User?               @relation(fields: [organizerId], references: [id], onDelete: SetNull)
   registrations EventRegistration[]
+  bookmarks     EventBookmark[]
+  comments      EventComment[]
+  feedbacks     EventFeedback[]
   createdAt     DateTime            @default(now())
   updatedAt     DateTime            @updatedAt
 }
 
 model EventRegistration {
+  id         String   @id @default(cuid())
+  eventId    String
+  event      Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status     String   @default("REGISTERED")
+  ticketCode String   @unique @default(cuid())
+  createdAt  DateTime @default(now())
+
+  @@unique([eventId, userId])
+}
+
+model ClubMembership {
+  id        String   @id @default(cuid())
+  clubId    String
+  club      Club     @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role      String   @default("MEMBER")
+  status    String   @default("PENDING")
+  note      String   @default("")
+  createdAt DateTime @default(now())
+
+  @@unique([clubId, userId])
+}
+
+model ClubAnnouncement {
+  id        String   @id @default(cuid())
+  clubId    String
+  club      Club     @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  authorId  String
+  author    User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  title     String
+  content   String
+  pinned    Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+model ClubFollow {
+  id        String   @id @default(cuid())
+  clubId    String
+  club      Club     @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([clubId, userId])
+}
+
+model EventBookmark {
   id        String   @id @default(cuid())
   eventId   String
   event     Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
   userId    String
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  status    String   @default("REGISTERED")
   createdAt DateTime @default(now())
 
   @@unique([eventId, userId])
+}
+
+model EventComment {
+  id        String   @id @default(cuid())
+  eventId   String
+  event     Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  content   String
+  createdAt DateTime @default(now())
+}
+
+model EventFeedback {
+  id        String   @id @default(cuid())
+  eventId   String
+  event     Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  rating    Int
+  comment   String   @default("")
+  createdAt DateTime @default(now())
+
+  @@unique([eventId, userId])
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      String   @default("INFO")
+  title     String
+  message   String
+  link      String?
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
 }

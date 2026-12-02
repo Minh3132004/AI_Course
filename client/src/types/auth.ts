@@ -1,10 +1,16 @@
-export type UserRole = "MEMBER" | "ORGANIZER";
+export type UserRole = "MEMBER" | "ORGANIZER" | "ADMIN";
+export type OrganizerRequestStatus = "NONE" | "PENDING" | "APPROVED" | "REJECTED";
 
 export interface AuthUser {
   id: string;
   email: string;
   name: string;
   role: UserRole;
+  studentId?: string | null;
+  major?: string | null;
+  bio?: string;
+  isActive?: boolean;
+  organizerRequestStatus?: OrganizerRequestStatus | string;
   createdAt: string;
 }
 

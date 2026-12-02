@@ -18,6 +18,7 @@ import {
 } from "../services/ai-promo-service.js";
 import {
   cancelRegistration,
+  checkInByTicketCode,
   getEventStats,
   listEventRegistrations,
   registerForEvent,
@@ -77,6 +78,20 @@ const checkInBodySchema = z
     status: z.enum(["REGISTERED", "CHECKED_IN"]).optional(),
   })
   .optional();
+
+const registerEventBodySchema = z
+  .object({
+    joinWaitlist: z.boolean().optional(),
+  })
+  .optional();
+
+const qrCheckInBodySchema = z.object({
+  ticketCode: z
+    .string({ required_error: "Ticket code is required" })
+    .trim()
+    .min(1, "Ticket code is required")
+    .max(128, "Ticket code must be at most 128 characters"),
+});
 
 const isoDateSchema = z
   .string()
@@ -284,8 +299,48 @@ export function createEventsRouter(
         return;
       }
 
-      const registration = await registerForEvent(req.params.id, req.user.id);
+      const parsed = registerEventBodySchema.safeParse(req.body ?? {});
+      if (!parsed.success) {
+        res
+          .status(400)
+          .json({ error: parsed.error.issues[0]?.message ?? "Invalid request body" });
+        return;
+      }
+
+      const registration = await registerForEvent(req.params.id, req.user.id, {
+        joinWaitlist: parsed.data?.joinWaitlist,
+      });
       res.status(201).json(registration);
+    } catch (err) {
+      if (err instanceof ServiceError) {
+        res.status(err.statusCode).json({ error: err.message });
+        return;
+      }
+      next(err);
+    }
+  });
+
+  router.post("/:id/checkin-qr", requireAuth, async (req, res, next) => {
+    try {
+      if (!req.user) {
+        res.status(401).json({ error: "Authentication required" });
+        return;
+      }
+
+      const parsed = qrCheckInBodySchema.safeParse(req.body);
+      if (!parsed.success) {
+        res
+          .status(400)
+          .json({ error: parsed.error.issues[0]?.message ?? "Invalid request body" });
+        return;
+      }
+
+      const checkedIn = await checkInByTicketCode(
+        req.params.id,
+        parsed.data.ticketCode,
+        req.user.id,
+      );
+      res.status(200).json(checkedIn);
     } catch (err) {
       if (err instanceof ServiceError) {
         res.status(err.statusCode).json({ error: err.message });
