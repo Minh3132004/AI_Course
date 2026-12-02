@@ -3,52 +3,57 @@
 > Auto-read by Claude Code at the start of every session. Keep under 150 lines, concrete, and true to the current repo state.
 
 ## Project
-**ClubHub** (Nhom01) – university club and event management web app with authentication, club profiles, seat-capacity registrations, organizer ownership guards, and an AI promo/checklist assistant (Session 5). Full spec: `docs/PRD.md`. Problem statement: `docs/problem-statement.md`.
+**ClubHub** (Nhom01) – university club and event management web app with authentication, club profiles, seat-capacity registrations, check-in/CSV export, organizer ownership guards, and an AI promo/checklist assistant (Session 5). Full spec: `docs/PRD.md`. Problem statement: `docs/problem-statement.md`.
 
 ## Tech stack
 - Monorepo: npm workspaces (`client`, `server`)
-- Frontend (`client/`): React + Vite + TypeScript, plain CSS (no UI library)
+- Frontend (`client/`): React 19 + Vite + TypeScript, plain CSS (no UI library)
 - Backend (`server/`): Node.js + Express + TypeScript (`tsx` in dev)
-- Database: PostgreSQL 16 via `docker-compose.yml` + Prisma ORM (`server/prisma/schema.prisma`); SQLite fallback (`file:./test.db`) available for isolated local tests when Docker is unavailable
+- Database: PostgreSQL 16 via `docker-compose.yml` + Prisma ORM (`server/prisma/schema.prisma`); SQLite fallback (`file:./test.db` + `schema.test.prisma`) for isolated local test runs
 - Auth & Validation: `bcryptjs` password hashing, `jsonwebtoken` (JWT Bearer tokens), `zod` request validation
+- Testing, Lint & CI: Vitest + Supertest (`server/tests/`), Vitest + React Testing Library + jsdom (`client/tests/`), Playwright (`e2e/`), ESLint 9 flat config (`eslint.config.mjs`), GitHub Actions + PostgreSQL 16 (`.github/workflows/ci.yml`)
 
 ## Commands
 Run from repo root unless noted:
 ```bash
 docker compose up -d      # start local PostgreSQL 16 container (port 5432)
 npm install               # install all workspaces
-npm run db:generate       # generate Prisma client
+npm run db:generate       # generate Prisma client (PostgreSQL)
+npm run db:generate:test  # generate SQLite Prisma client for local tests
 npm run db:migrate        # apply Prisma migrations (prisma migrate dev)
-npm run db:seed           # seed sample clubs, organizer/member accounts, and events (if configured)
 npm run dev               # start server (:3000) + client (:5173) together
+npm run lint              # ESLint across server/src and client/src
 npm run typecheck         # tsc --noEmit across server + client
+npm test                  # Vitest + Supertest (server) and Vitest + RTL (client)
+npm run test:e2e          # Playwright E2E suite against live dev server
 npm run build             # typecheck + production build for server + client
 ```
-*(Automated test suites with Vitest/Supertest/Playwright and ESLint will be added in Session 4.)*
 
-## API routes (Session 3)
+## API routes (Session 4)
 - `GET /api/health` – service health check
 - `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me` – JWT authentication & current user profile
+- `GET /api/me/registrations` – authenticated student's registered events
 - `GET /api/clubs`, `GET /api/clubs/:id`, `POST /api/clubs`, `PUT /api/clubs/:id`, `DELETE /api/clubs/:id` – club directory & owner-guarded management
 - `GET /api/events`, `GET /api/events/:id`, `POST /api/events`, `PUT /api/events/:id`, `DELETE /api/events/:id` – event CRUD & filtering (writes require auth; updates/deletes require organizer ownership)
-- `POST /api/events/:id/register`, `DELETE /api/events/:id/register` – student event registration & cancellation with capacity checks
+- `POST /api/events/:id/register`, `DELETE /api/events/:id/register` – student registration & cancellation with atomic capacity checks
+- `GET /api/events/:id/registrations`, `GET /api/events/:id/registrations/export`, `PATCH /api/events/:id/registrations/:regId/checkin`, `GET /api/events/:id/stats` – organizer attendee list, CSV export, check-in toggle, and attendance/fill-rate stats
 
 ## Project structure
 - `docs/` – `problem-statement.md`, `PRD.md`
 - `logs/` – individual AI engineering logs (`minh.md`, `huy.md`, `hieu.md`, `nguyen.md`, `truong.md`)
-- `docker-compose.yml` – local PostgreSQL 16 service definition
-- `server/prisma/schema.prisma` – `User`, `Club`, `Event`, `EventRegistration` models and migrations
-- `server/src/index.ts` – server bootstrap (loads env, listens on `PORT`)
-- `server/src/app.ts` – Express app, CORS/JSON middleware, route mounting, unified error handler
-- `server/src/middleware/auth.ts` – JWT verification (`requireAuth`, `optionalAuth`) attaching `req.user`
-- `server/src/routes/` – one Express router per resource (`auth.ts`, `clubs.ts`, `events.ts`); `zod` validation here
-- `server/src/services/` – business logic & Prisma calls (`auth-service.ts`, `clubs-service.ts`, `events-service.ts`); no Express `req`/`res` objects here
-- `server/src/lib/prisma.ts` – shared `PrismaClient` singleton
-- `client/src/api/http.ts` – centralized `fetch` wrapper, Bearer token storage, and error parsing
-- `client/src/api/` – typed API clients (`auth-api.ts`, `clubs-api.ts`, `events-api.ts`) built on `http.ts`
-- `client/src/pages/` – top-level views (`EventsPage.tsx`, `AuthPage.tsx`, `ClubsPage.tsx`)
-- `client/src/components/` – reusable UI components (`EventForm.tsx`, `EventCard.tsx`, auth/club components)
-- `client/src/types/` – shared frontend TypeScript types
+- `.github/workflows/ci.yml` – GitHub Actions CI (Postgres 16 service, Prisma migrate, lint, typecheck, unit/API tests, build, Playwright E2E)
+- `docker-compose.yml`, `eslint.config.mjs`, `playwright.config.ts` – local DB, linter, and E2E configuration
+- `server/prisma/` – `schema.prisma` (PostgreSQL), `schema.test.prisma` (SQLite fallback), migrations
+- `server/src/index.ts`, `server/src/app.ts` – server bootstrap, Express app, middleware, route mounting, error handler
+- `server/src/middleware/auth.ts` – JWT verification (`requireAuth`, `requireOrganizer`, `optionalAuth`)
+- `server/src/routes/` – Express routers with `zod` validation (`auth.ts`, `clubs.ts`, `events.ts`, `me.ts`)
+- `server/src/services/` – business logic & Prisma calls (`auth-service.ts`, `clubs-service.ts`, `events-service.ts`, `registrations-service.ts`); no Express `req`/`res` objects here
+- `server/src/lib/` – shared helpers (`prisma.ts`, `csv.ts`)
+- `server/tests/` – Vitest + Supertest API integration tests & `test-db.ts` reset helper
+- `client/src/api/` – `http.ts` (centralized `fetch` + Bearer token) and typed resource clients (`auth-api.ts`, `clubs-api.ts`, `events-api.ts`)
+- `client/src/pages/`, `client/src/components/`, `client/src/types/` – React views, reusable components, shared types
+- `client/tests/` – Vitest + React Testing Library setup (`setup.ts`) and component tests
+- `e2e/` – Playwright end-to-end specs
 
 ## Conventions
 - TypeScript `strict: true`; avoid `any` unless justified in a comment.
@@ -58,18 +63,20 @@ npm run build             # typecheck + production build for server + client
 - Keep client requests relative (`/api/...`); Vite proxies `/api` to `http://localhost:3000` in dev.
 - Only implement what is asked. List optional suggestions separately instead of silently adding features.
 
-## Workflow rules for the agent
+## Workflow & testing rules for the agent
 - For any change touching more than one file: **propose a short plan first** and wait for approval.
-- Run `npm run typecheck` and `npm run build` before claiming work is done.
-- **Server-side ownership enforcement (Session 3 rule):** Always derive actor identity from `req.user.id` (verified by `requireAuth`) in routes/services when creating or checking ownership of clubs and events. Never trust client-supplied `organizerId`, `ownerId`, or `userId` in request bodies; return HTTP `403` when a non-owner attempts to modify or delete a resource.
-- **Centralized client auth handling (Session 3 rule):** Keep token persistence and `Authorization: Bearer <token>` header attachment exclusively inside `client/src/api/http.ts`. Feature API modules (`events-api.ts`, `clubs-api.ts`, `auth-api.ts`) and React components must never read `localStorage` directly or construct manual auth headers.
-- **Atomic capacity checks (Session 3 rule):** Wrap event seat-count verification and `EventRegistration` creation inside `prisma.$transaction` so concurrent registrations cannot exceed `event.capacity`.
-- Never commit directly to `main`; work on feature branches (`feat/...`, `fix/...`) and merge via PR.
-- Never run `git push --force` or reset shared history.
+- Run `npm run lint`, `npm run typecheck`, `npm test`, and `npm run build` before claiming work is done.
+- **Test-first red -> green (Session 4 rule):** For every new endpoint or behavior, write failing acceptance tests first, run `npm test` to confirm the expected failure, then implement the feature until tests pass.
+- **Assert error paths & state (Session 4 rule):** Never ship happy-path-only tests. Explicitly assert relevant error responses (`400`, `401`, `403`, `404`, `409`) and verify post-mutation database/count state (e.g., seat counts after register/cancel).
+- **Accessible E2E locators (Session 4 rule):** Use role-based and label-based locators (`getByRole`, `getByLabel`) in Playwright tests (`e2e/`) instead of brittle CSS class selectors.
+- **Server-side ownership enforcement (Session 3 rule):** Always derive actor identity from `req.user.id` (verified by `requireAuth`). Never trust client-supplied `organizerId`, `ownerId`, or `userId` in request bodies; return `403` for non-owners.
+- **Centralized client auth handling (Session 3 rule):** Keep token storage and `Authorization: Bearer` headers exclusively inside `client/src/api/http.ts`. Never read `localStorage` directly in feature API modules or React components.
+- **Atomic capacity checks (Session 3 rule):** Wrap seat-count verification and `EventRegistration` creation inside `prisma.$transaction` so concurrent registrations cannot exceed `event.capacity`.
+- Never commit directly to `main`; work on feature branches (`feat/...`, `fix/...`) and merge via PR. Never force-push or rewrite shared history.
 - Never read, print, or commit `.env` files or real secrets; update `.env.example` when adding env vars.
 - If a requirement is unclear in `docs/PRD.md`, ask instead of guessing.
 
 ## Security rules (expanded in Session 7)
-- Never expose stack traces, raw Prisma errors, or `passwordHash` in any API response; use explicit `select` projections when returning user records.
-- Require `JWT_SECRET` from environment variables (never hardcode a fallback secret in production paths) and hash passwords with `bcryptjs` (`>= 10` rounds).
+- Never expose stack traces, raw Prisma errors, or `passwordHash` in any API response; use explicit `select` projections for user records.
+- Require `JWT_SECRET` from environment variables (no hardcoded fallback secret in production) and hash passwords with `bcryptjs` (`>= 10` rounds).
 - Keep `.env`, `server/.env`, and SQLite `*.db` files in `.gitignore`.

@@ -17,6 +17,19 @@
   3. Updated `CLAUDE.md` with the PostgreSQL stack, new routes, and explicit Session 3 ownership and centralized HTTP client workflow rules so future agent sessions inherit them automatically.
 - **What I learned:** Requiring a plan before multi-file edits catches architectural drift early, but you still have to audit every route-to-service boundary for trust-boundary bugs like client-supplied IDs and over-fetched Prisma fields.
 
+## Session 4
+
+### 2026-12-02 – Session 4: GitHub Actions CI with PostgreSQL 16 & ESLint v9 flat config
+- **Goal:** Automate linting, typechecking, Prisma migrations, Vitest/Supertest tests, production builds, and Playwright E2E tests on every pull request and push to `main` using a real PostgreSQL 16 database in GitHub Actions.
+- **Key prompt(s):**
+  > "Create `.github/workflows/ci.yml` targeting PRs and pushes to `main` on `ubuntu-latest` with Node 22 and a `postgres:16-alpine` service container (`pg_isready` health check). Run `npm ci`, `npm run db:generate`, `npx --workspace=server prisma migrate deploy`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`, and Playwright Chromium E2E (`npm run test:e2e`). Also add root ESLint v9 flat config (`eslint.config.mjs`) with `@eslint/js` and `typescript-eslint` and wire `"lint"` in root `package.json`."
+- **What the agent did:** Added `.github/workflows/ci.yml` with the `postgres:16-alpine` service container (`clubhub_test`), `DATABASE_URL` and `JWT_SECRET` job env vars, and ordered pipeline steps from Prisma migration through Playwright E2E. Added `eslint.config.mjs` using `typescript-eslint` flat config and updated root `package.json` scripts (`lint`, `test`, `test:e2e`, `db:generate:test`).
+- **What I checked:** Verified `npm run lint`, `npm run typecheck`, `npm test`, and `npm run build` locally; reviewed `.github/workflows/ci.yml` service ports, health-check retries, and `env` wiring so `server/tests/test-db.ts` connects to the PostgreSQL 16 container in CI instead of falling back to SQLite `file:./test.db`; confirmed `playwright.config.ts` disables `reuseExistingServer` and enables `retries: 1` when `process.env.CI` is set.
+- **What was wrong / what I changed:**
+  1. Initial ESLint run scanned Prisma's generated client directory (`server/src/generated/**`) and Playwright output folders, producing noisy false-positive lint errors. I added `server/src/generated/**`, `playwright-report/**`, and `test-results/**` to `ignores` in `eslint.config.mjs` and configured `@typescript-eslint/no-unused-vars` to allow `_`-prefixed unused Express parameters (`_req`, `_next`).
+  2. Tightened `CLAUDE.md` with the exact Session 4 commands (`npm run lint`, `npm test`, `npm run test:e2e`), test/CI directory map, and test-first workflow rules while keeping the file under 150 lines.
+- **What I learned:** Running tests against PostgreSQL 16 in CI while keeping SQLite `file:./test.db` as a fast local fallback gives the best of both worlds—fast local iteration without masking PostgreSQL-specific migration or constraint bugs on PRs.
+
 ---
 
 ## Final reflection (Session 10)

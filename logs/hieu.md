@@ -21,6 +21,22 @@
   2. Deleting a `Club` that still had linked `Event` rows crashed with an unhandled Prisma `P2003` (`500 Internal server error`) instead of returning a user-friendly `409`. I required a clean `409` response and documented these edge cases as the seed list for Session 4's Vitest + Supertest integration suite.
 - **What I learned:** Agents almost always implement the happy path accurately on the first try, so QA value comes from probing boundary states—concurrency on the last seat, cross-user `403`s, and relational delete errors.
 
+## Session 4
+
+### 2026-12-02 – Session 4: Automated testing (Vitest, Supertest, Playwright), test-first `/stats`, and strengthening weak AI tests
+- **Goal:** Establish a full automated verification stack (Vitest + Supertest API integration tests, React Testing Library component tests, Playwright E2E, and GitHub Actions CI against PostgreSQL 16), deliver `GET /api/events/:id/stats` via strict test-first red -> green workflow, and audit agent-generated tests for weak assertions.
+- **Key prompt(s):**
+  > "Set up Vitest + Supertest in `server/tests/` (using `resetDatabase()` via `server/tests/test-db.ts`), Vitest + React Testing Library + jsdom in `client/tests/`, and Playwright in `e2e/` (`playwright.config.ts`). Then write failing acceptance tests in `server/tests/event-stats.test.ts` for `GET /api/events/:id/stats` covering organizer stats (`eventId`, `capacity`, `registeredCount`, `checkedInCount`, `remainingSeats`, `fillRate`), non-organizer `403`, and unknown event `404`. Stop after running `npm test` to confirm red before writing implementation code."
+- **What the agent did:** Configured Vitest in both workspaces (`server/tests/test-db.ts` supporting PostgreSQL in CI and SQLite `file:./test.db` locally, `client/tests/setup.ts` with `@testing-library/jest-dom`), added `playwright.config.ts` and E2E flows in `e2e/`, wrote the failing acceptance suite `server/tests/event-stats.test.ts` first (verified red: `404` on the happy path and `404` instead of `403` for non-organizer), and only after confirming the red run implemented `GET /api/events/:id/stats` so all tests turned green.
+- **What I checked:**
+  - Verified the red -> green transition on `server/tests/event-stats.test.ts` (confirmed initial failure was due to missing endpoint, not test-harness setup, then confirmed all 3 stats specs passed after implementation).
+  - Audited every generated test file line by line for trivial assertions, skipped error codes, and database state leaks between `it(...)` blocks.
+  - Ran `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`, and `npm run test:e2e`, and verified `.github/workflows/ci.yml` executes the full pipeline against a `postgres:16-alpine` service container.
+- **What was wrong / what I changed (weak tests caught & fixed):**
+  1. **Weak happy-path-only registration test:** The agent's first registration integration test only asserted `expect(res.status).toBe(201)` on a single `POST /api/events/:id/register` call. It never tested capacity overflow (`409` once `registeredCount === capacity`), duplicate registration by the same student (`409`), registering on a `CLOSED` event (`409`), or the persisted database/count state after `DELETE /api/events/:id/register`. I rejected that draft and required explicit assertions for all `409` rejection paths plus a follow-up `GET /api/events/:id` (and re-registration by another student) proving cancellation actually decrements the seat count in the DB and frees the slot.
+  2. **Brittle selectors in E2E draft:** The initial Playwright spec queried elements via CSS class names (`.btn-primary`, `.event-card`) that break on CSS refactors. I required switching to accessible role-based locators (`getByRole`, `getByLabel`) and added this as a permanent Session 4 testing rule in `CLAUDE.md`.
+- **What I learned:** Coding agents will happily write green tests that prove almost nothing unless you audit the assertions yourself. Enforcing test-first red -> green and explicitly requiring negative status codes (`400`/`401`/`403`/`404`/`409`) plus post-mutation state checks turns AI-generated tests into real regression protection.
+
 ---
 
 ## Final reflection (Session 10)
