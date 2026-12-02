@@ -11,6 +11,7 @@ interface EventCardProps {
   onCancelRegistration?: (event: ClubEvent) => void;
   onOpenAttendees?: (event: ClubEvent) => void;
   onOpenAiPromo?: (event: ClubEvent) => void;
+  onSelectDetails?: (event: ClubEvent) => void;
 }
 
 export function EventCard({
@@ -23,6 +24,7 @@ export function EventCard({
   onCancelRegistration,
   onOpenAttendees,
   onOpenAiPromo,
+  onSelectDetails,
 }: EventCardProps) {
   const formattedDate = new Date(event.startsAt).toLocaleString(undefined, {
     dateStyle: "medium",
@@ -105,7 +107,7 @@ export function EventCard({
 
       {event.description && <p className="card-description">{event.description}</p>}
 
-      {(showRegisterAction || isOwner) && (
+      {(showRegisterAction || isOwner || onSelectDetails) && (
         <div className="card-footer">
           {showRegisterAction && (
             <div className="registration-bar">
@@ -155,42 +157,56 @@ export function EventCard({
             </div>
           )}
 
-          {isOwner && (
+          {(isOwner || onSelectDetails) && (
             <div className="card-actions organizer-actions">
-              {onOpenAiPromo && (
-                <button
-                  type="button"
-                  className="btn ai-promo-btn btn-sm"
-                  onClick={() => onOpenAiPromo(event)}
-                  aria-label={`AI Promo for ${event.title}`}
-                >
-                  AI Promo
-                </button>
-              )}
-              {onOpenAttendees && (
+              {onSelectDetails && (
                 <button
                   type="button"
                   className="btn secondary btn-sm"
-                  onClick={() => onOpenAttendees(event)}
-                  aria-label={`View attendees for ${event.title} (${registeredCount})`}
+                  onClick={() => onSelectDetails(event)}
+                  aria-label={`View details for ${event.title}`}
                 >
-                  Attendees ({registeredCount})
+                  Details
                 </button>
               )}
-              <button
-                type="button"
-                className="btn secondary btn-sm"
-                onClick={() => onEdit(event)}
-              >
-                Edit
-              </button>
-              <button
-                type="button"
-                className="btn danger btn-sm"
-                onClick={() => onDelete(event)}
-              >
-                Delete
-              </button>
+              {isOwner && (
+                <>
+                  {onOpenAiPromo && (
+                    <button
+                      type="button"
+                      className="btn ai-promo-btn btn-sm"
+                      onClick={() => onOpenAiPromo(event)}
+                      aria-label={`AI Promo for ${event.title}`}
+                    >
+                      AI Promo
+                    </button>
+                  )}
+                  {onOpenAttendees && (
+                    <button
+                      type="button"
+                      className="btn secondary btn-sm"
+                      onClick={() => onOpenAttendees(event)}
+                      aria-label={`View attendees for ${event.title} (${registeredCount})`}
+                    >
+                      Attendees ({registeredCount})
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="btn secondary btn-sm"
+                    onClick={() => onEdit(event)}
+                  >
+                    Edit
+                  </button>
+                  <button
+                    type="button"
+                    className="btn danger btn-sm"
+                    onClick={() => onDelete(event)}
+                  >
+                    Delete
+                  </button>
+                </>
+              )}
             </div>
           )}
         </div>
