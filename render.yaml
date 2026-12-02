@@ -4,7 +4,7 @@ services:
     runtime: node
     plan: free
     autoDeploy: true
-    buildCommand: npm ci && npm --workspace=server run db:generate && npm --workspace=server run build
+    buildCommand: npm ci --include=dev && npm --workspace=server run db:generate && npm --workspace=server run build
     startCommand: npx prisma migrate deploy --schema=server/prisma/schema.prisma && node server/dist/index.js
     healthCheckPath: /health
     envVars:

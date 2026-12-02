@@ -1,9 +1,9 @@
 # Runbook – ClubHub (Nhom01)
 
 ## Service overview
-- **Frontend URL:** `https://clubhub-nhom01.vercel.app` *(update with final Vercel production URL on deploy)*
-- **Backend URL:** `https://clubhub-api-nhom01.onrender.com` *(update with final Render production URL on deploy)*
-- **Health check:** `GET /health` (returns `200 { "status": "ok", "db": "ok" }` after a lightweight Prisma `SELECT 1` probe, or `503 { "status": "error", "db": "unreachable" }` if PostgreSQL is down; legacy `/api/health` alias returns `{ "status": "ok" }`)
+- **Frontend URL:** https://clubhub-web-sigma.vercel.app
+- **Backend URL:** https://clubhub-api-zi23.onrender.com
+- **Health check:** `GET https://clubhub-api-zi23.onrender.com/health` (returns `200 { "status": "ok", "db": "ok" }` after a lightweight Prisma `SELECT 1` probe, or `503 { "status": "degraded", "db": "error" }` if PostgreSQL is down)
 - **Hosting:** Vercel (Frontend static React 19 + Vite build from `client/`) / Render (Backend Node.js 22 + Express + TypeScript Web Service from `server/`)
 - **Database:** Neon or Supabase managed PostgreSQL 16 (free tier) via Prisma ORM (`server/prisma/schema.prisma`)
 - **Owners (on-call – Nhom01, FPT University SE):**

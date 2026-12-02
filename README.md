@@ -6,10 +6,10 @@ A university club and event management web application for FPT University studen
 
 | Service | Platform | URL | Notes |
 |---------|----------|-----|-------|
-| **Frontend (SPA)** | Vercel (React + Vite) | `https://<clubhub-frontend>.vercel.app` | Set `VITE_API_URL` to the Render backend URL *(replace with live URL after deploy)* |
-| **Backend API** | Render (Node/Express) | `https://<clubhub-api>.onrender.com` | Free tier sleeps when idle; open 10 min before demo *(replace with live URL after deploy)* |
-| **Health Probe** | Render (`GET /health`) | `https://<clubhub-api>.onrender.com/health` | Returns `200 { "status": "ok", "db": "ok" }` or `503` if PostgreSQL is unreachable |
-| **Database** | Neon / Supabase (PostgreSQL 16) | Managed `DATABASE_URL` (secret in Render env) | Schema managed via `prisma migrate deploy`; seeded with `npm run db:seed` |
+| **Frontend (SPA)** | Vercel (React + Vite) | https://clubhub-web-sigma.vercel.app | Live production frontend (`VITE_API_URL` points to Render backend) |
+| **Backend API** | Render (Node/Express) | https://clubhub-api-zi23.onrender.com | Singapore Free tier; warm up 10 min before demo |
+| **Health Probe** | Render (`GET /health`) | https://clubhub-api-zi23.onrender.com/health | Returns `200 { "status": "ok", "db": "ok" }` or `503` if PostgreSQL is unreachable |
+| **Database** | Neon (PostgreSQL 16, Singapore) | Managed `DATABASE_URL` (secret in Render env) | Schema managed via `prisma migrate deploy`; seeded with `npm run db:seed` |
 
 > See [docs/runbook.md](docs/runbook.md) for deployment commands, required environment variables, rollback steps, and operational troubleshooting.
 
